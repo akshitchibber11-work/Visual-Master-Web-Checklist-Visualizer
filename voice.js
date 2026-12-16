@@ -2,6 +2,9 @@ import { state, STUDIO_PALETTES } from './state.js';
 import {
   renderCanvas,
   renderConnections,
+  pushHistorySnapshot,
+  undoCanvasAction,
+  redoCanvasAction,
   focusOnNode,
   focusOnGroup,
   zoomOutRestore,
@@ -201,6 +204,7 @@ function showTranscriptFeedback(msg, el) {
 function normalizeSpokenNumbers(text) {
   let out = text.toLowerCase()
     .replace(/\b(please|kindly|can you|could you|just|hey|uh|um|like)\b/g, ' ')
+    .replace(/\bfrom\s+group\b/g, ' FROM_GRP')
     .replace(/\b(to|into|in|inside|with)\s+group\b/g, ' PREP_GROUP')
     .replace(/\bmove\s+to\s+(the\s+)?(left|right|up|down)\b/g, 'move $2')
     .replace(/\bfrom\s+(?:task\s+|node\s+|group\s+)?(\d+|[a-z]+)\s+(?:to|through)\s+(?:task\s+|node\s+|group\s+)?(\d+|[a-z]+)\b/g, (m) => {
@@ -220,6 +224,7 @@ function normalizeSpokenNumbers(text) {
   return out
     .replace(/RANGE_TO/g, 'to')
     .replace(/PREP_GROUP/g, 'to group')
+    .replace(/FROM_GRP/g, 'from group')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -255,6 +260,28 @@ function findGroupByToken(rawGroupToken) {
     return state.groups.find(g => g.id === id) || { id, _virtual: true };
   }
   return state.groups.find(g => cleanText(g.name) === clean || cleanText(g.name).includes(clean)) || null;
+}
+
+function resolveIndicesInsideGroup(rawTaskPart, groupId) {
+  const grpNodes = state.nodes.filter(n => n.groupId === groupId);
+  if (grpNodes.length === 0) return [];
+
+  const matchedIds = new Set();
+  const cleanTaskPart = cleanText(rawTaskPart);
+
+  const numMatch = cleanTaskPart.match(/\b(\d+)\b/);
+  if (numMatch) {
+    const localIdx = parseInt(numMatch[1], 10) - 1;
+    if (localIdx >= 0 && localIdx < grpNodes.length) {
+      matchedIds.add(grpNodes[localIdx].id);
+    }
+  } else if (cleanTaskPart.length >= 2) {
+    grpNodes.forEach(nd => {
+      if (cleanText(nd.title).includes(cleanTaskPart)) matchedIds.add(nd.id);
+    });
+  }
+
+  return Array.from(matchedIds);
 }
 
 function resolveOrderedTargetIndices(rawPayload) {
@@ -453,6 +480,17 @@ function parseMoveCommand(normalized) {
 function handleCanvasControlCommands(normalized) {
   const vcreateModal = document.getElementById('voice-create-modal');
   const isQuickCreateOpen = vcreateModal && !vcreateModal.classList.contains('hidden');
+
+  if (/^(?:please\s+)?(?:undo|undo last|undo action|piche karo)$/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:undo', 1100)) return true;
+    undoCanvasAction();
+    return true;
+  }
+  if (/^(?:please\s+)?(?:redo|redo last|redo action|aage karo)$/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:redo', 1100)) return true;
+    redoCanvasAction();
+    return true;
+  }
 
   if (/\b(approve|approved|confirm|accept|create it|build it|haan|yes)\b/.test(normalized) && !/\bcreate\s+task/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:sc-approve', 1300)) return true;
@@ -775,6 +813,19 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
+  // Group-scoped task removal ("remove task 1 from group XYZ", "delete task 2 from group 1")
+  const fromGroupDeleteMatch = normalized.match(/\b(?:delete|remove)\s+(?:the\s+)?(.+?)\s+from\s+group\s+(.+)$/);
+  if (fromGroupDeleteMatch) {
+    const grp = findGroupByToken(fromGroupDeleteMatch[2]);
+    if (grp && !grp._virtual) {
+      const idsToDelete = resolveIndicesInsideGroup(fromGroupDeleteMatch[1], grp.id);
+      if (idsToDelete.length > 0 && shouldExecuteDeduplicated(`cmd:del-from-grp:${grp.id}:${idsToDelete.join(',')}`, 1600)) {
+        idsToDelete.forEach(id => deleteNodeAndBridge(id));
+      }
+    }
+    return true;
+  }
+
   const deleteMatch = normalized.match(/\b(?:delete|remove)\s+(?:from\s+)?(?:the\s+)?(.+)$/);
   if (deleteMatch) {
     const targets = resolveOrderedTargetIndices(deleteMatch[1]);
@@ -799,6 +850,7 @@ function handleCanvasControlCommands(normalized) {
     if (targets.length >= 2) {
       const key = `cmd:disconnect:${targets.join(',')}`;
       if (!shouldExecuteDeduplicated(key, 1600)) return true;
+      pushHistorySnapshot();
       for (let i = 0; i < targets.length - 1; i++) {
         const nodeA = state.nodes[targets[i]];
         const nodeB = state.nodes[targets[i + 1]];
@@ -815,6 +867,7 @@ function handleCanvasControlCommands(normalized) {
     if (targets.length >= 2) {
       const key = `cmd:connect:${targets.join(',')}`;
       if (!shouldExecuteDeduplicated(key, 1600)) return true;
+      pushHistorySnapshot();
       for (let i = 0; i < targets.length - 1; i++) {
         const nodeA = state.nodes[targets[i]];
         const nodeB = state.nodes[targets[i + 1]];
@@ -924,6 +977,7 @@ function processVoiceCommand(rawTranscript) {
 
   if (/\b(nothing done|reset all|clear all checks|undo everything|all incomplete|start over)\b/.test(normalized)) {
     if (state.nodes.length === 0 || !shouldExecuteDeduplicated('global:undo')) return;
+    pushHistorySnapshot();
     state.nodes.forEach(n => { n.done = false; });
     renderCanvas();
     onProgressUpdate(false);
@@ -932,6 +986,7 @@ function processVoiceCommand(rawTranscript) {
 
   if (/^(all right|alright|okay|ok)?\s*(everything done|all done|all task done|whole list finished|clear everything|completed all|we are done|we're done)$/.test(normalized)) {
     if (state.nodes.length === 0 || !shouldExecuteDeduplicated('global:done')) return;
+    pushHistorySnapshot();
     let newlyCompleted = false;
     state.nodes.forEach(n => {
       if (!n.done) { n.done = true; newlyCompleted = true; }
@@ -986,6 +1041,7 @@ function processVoiceCommand(rawTranscript) {
   const actionKey = `${targetState}:${Array.from(matchedIndices).sort().join(',')}`;
   if (!shouldExecuteDeduplicated(actionKey, 1500)) return;
 
+  pushHistorySnapshot();
   let newlyCompleted = false;
   matchedIndices.forEach(idx => {
     if (state.nodes[idx] && state.nodes[idx].done !== targetState) {

@@ -7,7 +7,10 @@ import {
   focusOnNode,
   connectNodeIds,
   createNewGroup,
-  deleteAllCanvasTasks
+  deleteAllCanvasTasks,
+  pushHistorySnapshot,
+  undoCanvasAction,
+  redoCanvasAction
 } from './canvas.js';
 import { initAnimator } from './animator.js';
 import { initWizard, openWizardModal } from './wizard.js';
@@ -229,7 +232,25 @@ if (groupSelect) {
 
 document.getElementById('create-group-btn')?.addEventListener('click', () => createNewGroup());
 
+document.getElementById('undo-action-btn')?.addEventListener('click', () => undoCanvasAction());
+document.getElementById('redo-action-btn')?.addEventListener('click', () => redoCanvasAction());
+
+window.addEventListener('keydown', (e) => {
+  const active = document.activeElement;
+  const isEditingText = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
+  if (isEditingText) return;
+
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+    e.preventDefault();
+    undoCanvasAction();
+  } else if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && e.shiftKey)) {
+    e.preventDefault();
+    redoCanvasAction();
+  }
+});
+
 function addItemsToTarget(groupId, titles) {
+  pushHistorySnapshot();
   const grp = groupId ? state.groups.find(g => g.id === groupId) : null;
   const matchingPool = state.nodes.filter(n => (n.groupId || null) === (grp ? grp.id : null));
   let prevNode = matchingPool.length > 0 ? matchingPool[matchingPool.length - 1] : null;
@@ -292,7 +313,7 @@ document.getElementById('vocab-close-btn')?.addEventListener('click', (e) => {
   if (vocabArrow) vocabArrow.innerHTML = '&#9652;';
 });
 
-// Hero Ticker (2.0s hold + 0.24s transition, no double-blink on first line)
+// Hero Ticker
 const heroOverlay = document.getElementById('hero-overlay');
 const dynamicLineEl = document.getElementById('hero-dynamic-line');
 const micDisclaimerModal = document.getElementById('mic-disclaimer-modal');
@@ -405,10 +426,9 @@ document.getElementById('tut-close-btn')?.addEventListener('click', () => tutori
 document.getElementById('tut-got-it-btn')?.addEventListener('click', () => tutorialPopup?.classList.add('hidden'));
 document.getElementById('open-tut-btn')?.addEventListener('click', () => tutorialPopup?.classList.remove('hidden'));
 
-// Top Guide Bar
 const guideSteps = [
   { chip: 'STEP 1/6', chipBg: '#f2cd5a', chipFg: '#0b0b0e', html: 'Say <i>"Create task banana"</i> then <i>"Approve"</i> or <i>"Deny"</i>.' },
-  { chip: 'STEP 2/6', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Say <i>"Move banana down 10 steps"</i> or <i>"Move group 1 right far away"</i>.' },
+  { chip: 'STEP 2/6', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Say <i>"Remove task 1 from group XYZ"</i> or <i>"Undo"</i> / <i>"Redo"</i>.' },
   { chip: 'STEP 3/6', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'After <i>"Hide controls"</i>, say <i>"Show progress bar"</i> or <i>"Show focus timer"</i>.' },
   { chip: 'STEP 4/6', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Say <i>"Share"</i> then <i>"Download result"</i> or <i>"Map"</i> for full canvas PNG.' },
   { chip: 'STEP 5/6', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'Say <i>"Expand"</i> or <i>"Contract"</i> to spread or pack your workspace.' },
@@ -438,7 +458,6 @@ document.getElementById('guide-next')?.addEventListener('click', () => {
   renderGuideBar();
 });
 
-// 12 Studio Palettes + Color Wheel
 const paletteGrid = document.getElementById('palette-grid');
 const bgColorWheel = document.getElementById('bg-color-wheel');
 
@@ -476,7 +495,6 @@ if (paletteGrid) {
 if (bgColorWheel) bgColorWheel.oninput = (e) => applyTheme(e.target.value);
 applyTheme('#61a6f1');
 
-// Reorder Dropdown
 const reorderMenuToggle = document.getElementById('reorder-menu-toggle');
 const topologyMenu = document.getElementById('topology-menu');
 
@@ -498,7 +516,6 @@ document.querySelectorAll('.topo-item').forEach(btn => {
 });
 window.addEventListener('click', () => topologyMenu?.classList.add('hidden'));
 
-// Progress Pie & Filter Drawer
 const progressWidget = document.getElementById('progress-widget');
 const progressToggle = document.getElementById('progress-toggle');
 const pieCircle = document.getElementById('pie-circle');
@@ -595,7 +612,6 @@ function updateProgressUI(celebrate = false) {
   }
 }
 
-// Confetti
 const confettiCanvas = document.getElementById('confetti-canvas');
 const ctx = confettiCanvas?.getContext('2d');
 let particles = [];
@@ -638,10 +654,10 @@ function animateConfetti() {
   if (particles.length > 0) requestAnimationFrame(animateConfetti);
 }
 
-// + Task & + Link Buttons
 document.getElementById('add-node-btn')?.addEventListener('click', () => addItemsToTarget(null, ['Add text on your own']));
 
 document.getElementById('add-link-btn')?.addEventListener('click', () => {
+  pushHistorySnapshot();
   const matchingPool = state.nodes.filter(n => !n.groupId);
   const prevNode = matchingPool.length > 0 ? matchingPool[matchingPool.length - 1] : null;
   const offset = (state.nodes.length % 6) * 28;
@@ -663,7 +679,6 @@ document.getElementById('add-link-btn')?.addEventListener('click', () => {
   updateProgressUI(false);
 });
 
-// Floating Glass Chai Jar & Lid-Opening Modal
 const chaiJarTrigger = document.getElementById('chai-jar-trigger');
 const jarModal = document.getElementById('jar-modal');
 const jarModalLid = document.getElementById('jar-modal-lid');
@@ -687,7 +702,6 @@ if (closeJarLidBtn && jarModal) {
   };
 }
 
-// Bootstrap
 initCanvas((celebrate) => updateProgressUI(celebrate));
 initAnimator();
 initWizard(applyTheme, (celebrate) => {

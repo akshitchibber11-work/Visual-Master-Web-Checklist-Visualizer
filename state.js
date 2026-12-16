@@ -32,7 +32,9 @@ export const state = {
   activeTopology: 'grid',
   activeBlinkNodeId: null,
   focusedNodeId: null,
-  focusMinutesLogged: 0
+  focusMinutesLogged: 0,
+  undoStack: [],
+  redoStack: []
 };
 
 export function getContrastIsDark(hex) {

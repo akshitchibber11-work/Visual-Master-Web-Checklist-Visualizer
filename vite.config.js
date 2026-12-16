@@ -9,6 +9,9 @@ export default defineConfig({
         if (existsSync('Asset/QR.jpeg')) {
           mkdirSync('dist/Asset', { recursive: true });
           copyFileSync('Asset/QR.jpeg', 'dist/Asset/QR.jpeg');
+        } else if (existsSync('Asset/QR.jpg')) {
+          mkdirSync('dist/Asset', { recursive: true });
+          copyFileSync('Asset/QR.jpg', 'dist/Asset/QR.jpg');
         }
       }
     }

@@ -118,7 +118,7 @@
       </div>
       <h2>Control Everything Hands-Free</h2>
       <p class="wizard-sub">
-        Say <strong>"Create task banana"</strong>, <strong>"Move banana down a little bit"</strong>, <strong>"Recenter everything"</strong>, or <strong>"Share"</strong> + <strong>"Map"</strong> without touching your mouse.
+        Say <strong>"Create task banana"</strong>, <strong>"Remove task 1 from group XYZ"</strong>, <strong>"Undo"</strong> / <strong>"Redo"</strong>, or <strong>"Share"</strong> + <strong>"Map"</strong> without touching your mouse.
       </p>
       <div class="privacy-notice-card">
         <div class="privacy-title">&#128274; Session-Only Privacy</div>
@@ -147,11 +147,11 @@
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#4ade80; color:#0b0b0e;">2</span>
-          <div><strong>Red Origin Dot &amp; Recenter:</strong> Shapes center on the red <b>(0, 0)</b> dot and auto-fit zoom. Say <i>"Recenter everything"</i> anytime to return to origin.</div>
+          <div><strong>Group-Scoped Remove &amp; Undo/Redo:</strong> Say <i>"Remove task 1 from group XYZ"</i> to delete only inside that group, or say <i>"Undo"</i> / <i>"Redo"</i> anytime.</div>
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#ee6e78; color:#fff;">3</span>
-          <div><strong>Hands-Free Spatial Move &amp; Ranges:</strong> Say <i>"Move banana down 10 steps"</i>, <i>"Move group 5 right far away"</i>, or <i>"Add from task 1 to task 50 to group 1"</i>.</div>
+          <div><strong>Red Origin Dot &amp; Spatial Move:</strong> Say <i>"Recenter everything"</i> to return to `(0, 0)`, <i>"Move banana down 10 steps"</i>, or <i>"Add from task 1 to task 50 to group 1"</i>.</div>
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#00e5ff; color:#0b0b0e;">4</span>
@@ -225,6 +225,8 @@
         <button id="open-tut-btn" class="tut-help-btn" title="Open Full Tutorial Pop-up">?</button>
       </div>
       <div class="action-pill">
+        <button class="pill-btn" id="undo-action-btn" title="Undo last action (or say Undo)">&#8630; Undo</button>
+        <button class="pill-btn" id="redo-action-btn" title="Redo action (or say Redo)">&#8631; Redo</button>
         <button class="pill-btn" id="anim-toggle-btn" title="Walk through task sequence">
           <span id="anim-icon">&#9654;</span> <span id="anim-label">Animate</span>
         </button>
@@ -247,7 +249,7 @@
     <aside id="left-panel" class="hud-panel" data-panel="toolbar">
       <div class="brand-header">
         <span>CLEAR MY LIST YAAR</span>
-        <span class="version-tag">v22.0</span>
+        <span class="version-tag">v23.0</span>
       </div>
       <div class="tool-row">
         <button class="tool-btn primary-tool" id="add-node-btn" title="Add Task">+ Task</button>
@@ -295,7 +297,8 @@
           <button id="vocab-close-btn" class="vocab-close-btn">&times;</button>
         </div>
         <div class="vocab-scroll-list">
-          <div class="vocab-cat">1. SOLO UI PANEL REVEALS &amp; ORIGIN</div>
+          <div class="vocab-cat">1. SOLO UI PANEL REVEALS, UNDO/REDO &amp; ORIGIN</div>
+          <div class="vocab-row"><span class="v-phrase">"Undo" / "Redo"</span><span class="v-use">Steps backward or forward through actions</span></div>
           <div class="vocab-row"><span class="v-phrase">"Hide controls" / "Show controls"</span><span class="v-use">Hides all panels or restores full HUD</span></div>
           <div class="vocab-row"><span class="v-phrase">"Show progress bar" / "Show focus timer"</span><span class="v-use">Opens ONLY that panel</span></div>
           <div class="vocab-row"><span class="v-phrase">"Show voice control" / "Show toolbar"</span><span class="v-use">Opens ONLY mic dock or sidebar &amp; top bar</span></div>
@@ -316,7 +319,8 @@
           <div class="vocab-row"><span class="v-phrase">"Add from task 1 to task 50 to group 1"</span><span class="v-use">Moves full task range into target group</span></div>
           <div class="vocab-row"><span class="v-phrase">"Add from group 1 to group 50"</span><span class="v-use">Creates range of groups</span></div>
 
-          <div class="vocab-cat">4. GROUPS, SHARE, PROGRESS &amp; COMPLETION</div>
+          <div class="vocab-cat">4. GROUPS, GROUP-SCOPED REMOVE &amp; SHARE</div>
+          <div class="vocab-row"><span class="v-phrase">"Remove task 1 from group XYZ"</span><span class="v-use">Deletes task #1 inside that specific group</span></div>
           <div class="vocab-row"><span class="v-phrase">"Add group" / "Connect group 1 to group 2"</span><span class="v-use">Creates group or links with double line</span></div>
           <div class="vocab-row"><span class="v-phrase">"Rename group 3 to Study" / "Rename task 2"</span><span class="v-use">Renames group or task inline</span></div>
           <div class="vocab-row"><span class="v-phrase">"Share" / "Download result" / "Map"</span><span class="v-use">Exports 9:16 story or full map PNG</span></div>

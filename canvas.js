@@ -15,6 +15,55 @@ let onStateChangeCallback = () => {};
 
 const GROUP_COLORS = ['#f2cd5a', '#61a6f1', '#f09bff', '#ee6e78', '#fdb256', '#4ade80', '#00e5ff'];
 
+function cloneBoardSnapshot() {
+  return {
+    groups: JSON.parse(JSON.stringify(state.groups)),
+    groupLinks: JSON.parse(JSON.stringify(state.groupLinks)),
+    nodes: JSON.parse(JSON.stringify(state.nodes)),
+    connections: JSON.parse(JSON.stringify(state.connections)),
+    nextId: state.nextId,
+    nextGroupId: state.nextGroupId,
+    selectedGroupId: state.selectedGroupId,
+    activeTopology: state.activeTopology
+  };
+}
+
+function applyBoardSnapshot(snap) {
+  state.groups = JSON.parse(JSON.stringify(snap.groups));
+  state.groupLinks = JSON.parse(JSON.stringify(snap.groupLinks));
+  state.nodes = JSON.parse(JSON.stringify(snap.nodes));
+  state.connections = JSON.parse(JSON.stringify(snap.connections));
+  state.nextId = snap.nextId;
+  state.nextGroupId = snap.nextGroupId;
+  state.selectedGroupId = snap.selectedGroupId;
+  state.activeTopology = snap.activeTopology || 'grid';
+  window._refreshGroupDropdown?.();
+  renderCanvas();
+  onStateChangeCallback(false);
+}
+
+export function pushHistorySnapshot() {
+  state.undoStack.push(cloneBoardSnapshot());
+  if (state.undoStack.length > 60) state.undoStack.shift();
+  state.redoStack = [];
+}
+
+export function undoCanvasAction() {
+  if (!state.undoStack || state.undoStack.length === 0) return false;
+  state.redoStack.push(cloneBoardSnapshot());
+  const prev = state.undoStack.pop();
+  applyBoardSnapshot(prev);
+  return true;
+}
+
+export function redoCanvasAction() {
+  if (!state.redoStack || state.redoStack.length === 0) return false;
+  state.undoStack.push(cloneBoardSnapshot());
+  const next = state.redoStack.pop();
+  applyBoardSnapshot(next);
+  return true;
+}
+
 function ensureOriginDot() {
   if (!world) return;
   let dot = document.getElementById('canvas-origin-dot');
@@ -159,6 +208,7 @@ export function recenterToOrigin() {
 }
 
 export function deleteAllCanvasTasks() {
+  pushHistorySnapshot();
   state.nodes = [];
   state.connections = [];
   state.groups = [];
@@ -175,6 +225,7 @@ export function deleteAllCanvasTasks() {
 
 export function moveNodesByDelta(nodeIndices, dx, dy) {
   if (!nodeIndices || nodeIndices.length === 0) return false;
+  pushHistorySnapshot();
   nodeIndices.forEach(idx => {
     const node = state.nodes[idx];
     if (node) {
@@ -190,6 +241,7 @@ export function moveNodesByDelta(nodeIndices, dx, dy) {
 export function moveGroupByDelta(groupId, dx, dy) {
   const grpNodes = state.nodes.filter(n => n.groupId === groupId);
   if (grpNodes.length === 0) return false;
+  pushHistorySnapshot();
   grpNodes.forEach(node => {
     node.x = Math.round(node.x + dx);
     node.y = Math.round(node.y + dy);
@@ -201,6 +253,7 @@ export function moveGroupByDelta(groupId, dx, dy) {
 
 export function expandWorkspace() {
   if (state.nodes.length === 0) return;
+  pushHistorySnapshot();
   state.nodes.forEach(node => {
     const dist = Math.hypot(node.x, node.y) || 1;
     const pushX = (node.x / dist) * 140;
@@ -215,6 +268,7 @@ export function expandWorkspace() {
 
 export function contractWorkspace() {
   if (state.nodes.length === 0) return;
+  pushHistorySnapshot();
   const total = state.nodes.length;
   const cols = Math.max(2, Math.ceil(Math.sqrt(total)));
   const gapX = 215;
@@ -248,6 +302,7 @@ export function contractWorkspace() {
 }
 
 export function kickEverythingOutOfGroups() {
+  pushHistorySnapshot();
   state.groups = [];
   state.groupLinks = [];
   state.nextGroupId = 1;
@@ -259,6 +314,7 @@ export function kickEverythingOutOfGroups() {
 }
 
 export function createNewGroup(requestedNum = null) {
+  pushHistorySnapshot();
   let id = requestedNum || state.nextGroupId;
   if (state.groups.some(g => g.id === id)) {
     id = state.nextGroupId;
@@ -285,6 +341,7 @@ export function renameGroup(groupId, newName = null) {
   document.getElementById('group-manager-box')?.classList.remove('hidden');
 
   if (newName && newName.trim().length > 0) {
+    pushHistorySnapshot();
     grp.name = newName.trim();
     window._refreshGroupDropdown?.();
     renderCanvas();
@@ -310,6 +367,7 @@ export function renameTaskNode(nodeIndex, newTitle = null) {
   if (!node) return false;
 
   if (newTitle && newTitle.trim().length > 0) {
+    pushHistorySnapshot();
     node.title = newTitle.trim();
     renderCanvas();
     onStateChangeCallback(false);
@@ -332,6 +390,7 @@ export function renameTaskNode(nodeIndex, newTitle = null) {
 }
 
 export function assignTasksToGroup(taskIndices, targetGroupId = null) {
+  pushHistorySnapshot();
   let grp = state.groups.find(g => g.id === targetGroupId);
   if (!grp && targetGroupId) {
     grp = createNewGroup(targetGroupId);
@@ -384,6 +443,7 @@ export function distributeTasksAcrossAllGroups() {
   const poolIndices = unassignedIndices.length > 0 ? unassignedIndices : state.nodes.map((_, idx) => idx);
   if (poolIndices.length === 0) return false;
 
+  pushHistorySnapshot();
   const buckets = new Map();
   state.groups.forEach(g => buckets.set(g.id, []));
   poolIndices.forEach((nodeIdx, i) => {
@@ -399,6 +459,7 @@ export function deleteGroupById(groupId, deleteTasksToo = false) {
   const grpIdx = state.groups.findIndex(g => g.id === groupId);
   if (grpIdx === -1) return false;
 
+  pushHistorySnapshot();
   state.groups.splice(grpIdx, 1);
   state.groupLinks = state.groupLinks.filter(l => l.fromGroup !== groupId && l.toGroup !== groupId);
 
@@ -424,6 +485,7 @@ export function deleteGroupById(groupId, deleteTasksToo = false) {
 
 export function linkGroupsDoubleLine(groupAId, groupBId) {
   if (!groupAId || !groupBId || groupAId === groupBId) return false;
+  pushHistorySnapshot();
   if (!state.groups.some(g => g.id === groupAId)) createNewGroup(groupAId);
   if (!state.groups.some(g => g.id === groupBId)) createNewGroup(groupBId);
 
@@ -550,6 +612,7 @@ export function disconnectNodeIds(idA, idB) {
 }
 
 export function disconnectAllConnections() {
+  pushHistorySnapshot();
   state.connections = [];
   state.groupLinks = [];
   renderConnections();
@@ -559,6 +622,7 @@ export function deleteNodeAndBridge(nodeId) {
   const idx = state.nodes.findIndex(n => n.id === nodeId);
   if (idx === -1) return false;
 
+  pushHistorySnapshot();
   const targetNode = state.nodes[idx];
   const sameGroupAfter = state.nodes.slice(idx + 1).find(n => (n.groupId || null) === (targetNode.groupId || null));
   const nextNode = sameGroupAfter || state.nodes[idx + 1] || null;
@@ -583,6 +647,7 @@ export function reorderNodesLayout(topology = state.activeTopology) {
   const n = state.nodes.length;
   if (n === 0) return;
 
+  pushHistorySnapshot();
   const centerX = 0;
   const centerY = 0;
 
@@ -726,6 +791,7 @@ export function renderCanvas() {
         e.target.tagName === 'A'
       ) return;
       e.stopPropagation();
+      pushHistorySnapshot();
       world.classList.add('no-transition');
       el.classList.add('dragging');
       draggingNode = true;
@@ -781,6 +847,7 @@ export function renderCanvas() {
     }
 
     el.querySelector('.node-color-picker').addEventListener('input', (e) => {
+      pushHistorySnapshot();
       node.color = e.target.value;
       if (!node.done) {
         el.style.borderColor = node.color;
@@ -791,16 +858,14 @@ export function renderCanvas() {
     });
 
     el.querySelector('.node-check').addEventListener('change', (e) => {
+      pushHistorySnapshot();
       node.done = e.target.checked;
       renderCanvas();
       onStateChangeCallback(node.done);
     });
 
     el.querySelector('.node-del').addEventListener('click', () => {
-      state.nodes = state.nodes.filter(n => n.id !== node.id);
-      state.connections = state.connections.filter(c => c.from !== node.id && c.to !== node.id);
-      renderCanvas();
-      onStateChangeCallback(false);
+      deleteNodeAndBridge(node.id);
     });
 
     world.appendChild(el);
@@ -840,6 +905,7 @@ function appendSidebarNodeRow(container, node, globalIndex, indented = false) {
     e.preventDefault();
     item.classList.remove('drag-over');
     if (draggedListId && draggedListId !== node.id) {
+      pushHistorySnapshot();
       if (connectNodeIds(draggedListId, node.id)) renderConnections();
     }
     draggedListId = null;
@@ -961,6 +1027,7 @@ export function renderConnections() {
 
       handleEl.addEventListener('mousedown', (e) => {
         e.stopPropagation();
+        pushHistorySnapshot();
         world.classList.add('no-transition');
         draggingGroupId = grp.id;
         groupDragLastMouse = { x: e.clientX, y: e.clientY };

@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- SVG Noise Texture Filter -->
+  <!-- Subtle Micro-Grain Texture -->
   <svg style="display:none;">
     <filter id="grain-filter">
       <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" />
@@ -16,27 +16,77 @@
   </svg>
   <div class="texture-overlay"></div>
 
-  <!-- Welcome Flipbook Modal -->
-  <div id="welcome-overlay">
-    <div class="flip-card">
-      <div class="badge-pill">VISUAL MASTER</div>
-      <h1>Visual Workspace & Checklist</h1>
-      <p class="flip-subtitle">Lightweight, zero-bloat node mapping for rapid execution.</p>
-      <div class="flip-page" id="welcome-page-text"></div>
-      <div class="flip-controls">
-        <button class="btn" id="welcome-prev">&larr; Prev</button>
-        <span id="welcome-step-indicator">1 / 4</span>
-        <button class="btn" id="welcome-next">Next &rarr;</button>
-      </div>
-      <button class="btn btn-primary" id="start-btn">Enter Canvas</button>
-    </div>
-  </div>
+  <!-- INTERACTIVE FLOATING-NODE HERO SECTION -->
+  <section id="hero-overlay">
+    <div class="hero-grid-bg"></div>
 
-  <!-- Top Center Flipbook Guide + Playback & Reorder Controls -->
+    <!-- Floating Interactive Nodes -->
+    <div class="floating-nodes-layer" id="floating-nodes-layer">
+      <div class="float-node" data-color="#f2cd5a" style="top: 11%; left: 7%; --delay: 0s;">
+        <div class="float-node-top">
+          <span class="float-badge" style="background:#f2cd5a; color:#0b0b0e;">#01</span>
+          <span class="click-me-tag">✨ Click me!</span>
+        </div>
+        <div class="float-title">Why Visual Master?</div>
+        <div class="float-body">Turn messy, overwhelming to-do lists into an interactive visual map you can actually see and finish.</div>
+      </div>
+
+      <div class="float-node" data-color="#ee6e78" style="top: 13%; right: 7%; --delay: 0.7s;">
+        <div class="float-node-top">
+          <span class="float-badge" style="background:#ee6e78; color:#ffffff;">#02</span>
+          <span class="click-me-tag">👆 Click me!</span>
+        </div>
+        <div class="float-title">Built for Developers</div>
+        <div class="float-body">Map game loops, wireframes, mechanics, and sprints in sequence—then hit Animate to spot pending bottlenecks in red.</div>
+      </div>
+
+      <div class="float-node" data-color="#f09bff" style="bottom: 14%; left: 8%; --delay: 1.3s;">
+        <div class="float-node-top">
+          <span class="float-badge" style="background:#f09bff; color:#0b0b0e;">#03</span>
+          <span class="click-me-tag">⚡ Click me!</span>
+        </div>
+        <div class="float-title">Made for Students</div>
+        <div class="float-body">Break exam chapters, assignments, and projects into bite-sized nodes and watch your green progress ring fill up.</div>
+      </div>
+
+      <div class="float-node" data-color="#fdb256" style="bottom: 13%; right: 8%; --delay: 1.9s;">
+        <div class="float-node-top">
+          <span class="float-badge" style="background:#fdb256; color:#0b0b0e;">#04</span>
+          <span class="click-me-tag">🎨 Click me!</span>
+        </div>
+        <div class="float-title">Zero-Bloat &amp; Tactile</div>
+        <div class="float-body">Runs under 30 KB with instant drag-to-connect linking, auto-reorder, and custom vibrant themes.</div>
+      </div>
+    </div>
+
+    <!-- Center Hero Title & CTA -->
+    <div class="hero-center">
+      <div class="hero-kicker">
+        <span class="dot" style="background:#f2cd5a;"></span>
+        <span class="dot" style="background:#ee6e78;"></span>
+        <span class="dot" style="background:#61a6f1;"></span>
+        <span class="dot" style="background:#f09bff;"></span>
+        <span>NODE-BASED VISUAL CHECKLIST</span>
+      </div>
+
+      <h1 class="hero-title">VISUAL<br><span class="hero-title-accent">MASTER</span></h1>
+      <p class="hero-desc">
+        Click the floating nodes around the screen to explore how it works, or jump straight into your blank canvas.
+      </p>
+
+      <div class="hero-cta-row">
+        <button id="start-btn" class="hero-start-btn">Start Now &rarr;</button>
+      </div>
+      <div class="hero-hint" id="hero-discovery-count">0 / 4 nodes explored</div>
+    </div>
+  </section>
+
+  <!-- TOP INTERACTIVE TUTORIAL BAR + PLAYBACK & REORDER -->
   <header id="top-bar">
-    <div class="guide-pill">
+    <div class="guide-pill" id="guide-pill">
+      <span class="guide-step-chip" id="guide-chip">STEP 1/4</span>
       <button id="guide-prev" title="Previous Tip">&lsaquo;</button>
-      <span id="guide-text">1/4 • Click '+ Task' to spawn nodes.</span>
+      <span id="guide-text">Click <b>+ Task</b> on the left to spawn a new node.</span>
       <button id="guide-next" title="Next Tip">&rsaquo;</button>
     </div>
 
@@ -47,14 +97,17 @@
       <button class="pill-btn" id="reorder-btn" title="Auto-arrange jumbled nodes cleanly">
         &#8644; Reorder
       </button>
+      <button class="pill-btn" id="reopen-hero-btn" title="Back to Hero Overview">
+        &#10024; Intro
+      </button>
     </div>
   </header>
 
-  <!-- Left Panel -->
+  <!-- LEFT PANEL -->
   <aside id="left-panel">
     <div class="brand-header">
       <span>VISUAL MASTER</span>
-      <span class="version-tag">v2.0</span>
+      <span class="version-tag">v3.0</span>
     </div>
 
     <div class="tool-row">
@@ -63,11 +116,11 @@
     </div>
 
     <div class="panel-section">
-      <div class="section-label">Surface Palette</div>
+      <div class="section-label">Vibrant &amp; Dark Palettes</div>
       <div class="palette-grid" id="palette-grid"></div>
       <div class="color-wheel-row">
-        <span>Custom Canvas</span>
-        <input type="color" id="bg-color-wheel" value="#f4f3ef" title="Custom Background Color" />
+        <span>Color Wheel</span>
+        <input type="color" id="bg-color-wheel" value="#61a6f1" title="Pick Any Canvas Color" />
       </div>
     </div>
 
@@ -77,7 +130,7 @@
     </div>
   </aside>
 
-  <!-- Top Right Expandable Green Progress Widget -->
+  <!-- TOP RIGHT EXPANDABLE GREEN PROGRESS WIDGET -->
   <div id="progress-widget" class="collapsed">
     <div id="wave-sheen"></div>
     <div class="progress-header" id="progress-toggle" title="Click to inspect tasks & wave progress">
@@ -100,7 +153,7 @@
     </div>
   </div>
 
-  <!-- Infinite Canvas -->
+  <!-- INFINITE CANVAS -->
   <main id="canvas-viewport">
     <div id="canvas-world">
       <svg id="connections-svg"></svg>

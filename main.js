@@ -1,21 +1,86 @@
-import { state, STUDIO_PALETTES, getContrastIsDark } from './state.js';
+﻿import { state, STUDIO_PALETTES, getContrastIsDark } from './state.js';
 import { initCanvas, renderCanvas, renderConnections, reorderNodesLayout, focusOnNode } from './canvas.js';
 import { initAnimator } from './animator.js';
 import { initWizard, openWizardModal } from './wizard.js';
 import { initPomodoro } from './pomodoro.js';
 import { initShareModal } from './share.js';
 
-// --- 1. HERO AUTO-CASCADE + CANVAS TUTORIAL POP-UP ---
+// --- 1. HERO 24 KINETIC ONE-LINERS (UPDATES EVERY 1.5s) + UPPER-RIGHT SHARE ---
 const heroOverlay = document.getElementById('hero-overlay');
-const heroCards = document.querySelectorAll('.hero-node-card');
+const dynamicLineEl = document.getElementById('hero-dynamic-line');
 const tutorialPopup = document.getElementById('tutorial-popup');
 let hasShownTutorial = false;
 
-setTimeout(() => {
-  heroCards.forEach((card, idx) => {
-    setTimeout(() => { card.classList.add('opened'); }, idx * 300);
-  });
-}, 2000);
+const heroOneLiners = [
+  'Save <span style="color:#4ade80;">time.</span>',
+  'Built for <span style="color:#f2cd5a;">ADHD minds</span> that move fast.',
+  'Turn <span style="color:#00e5ff;">chaotic thoughts</span> into clear action.',
+  'A visual superpower for <span style="color:#f09bff;">students &amp; exam prep.</span>',
+  'Map <span style="color:#61a6f1;">code, games &amp; sprints</span> in seconds.',
+  'Designed for <span style="color:#fdb256;">officials, leaders &amp; builders.</span>',
+  'Replace <span style="color:#ee6e78;">overthinking</span> with instant execution.',
+  'See every <span style="color:#4ade80;">dependency</span> before you start.',
+  'Spot <span style="color:#ee6e78;">bottlenecks</span> in live red-and-green pulse.',
+  'Zero bloatâ€”<span style="color:#00e5ff;">lightning fast</span> on any device.',
+  'Brain-dump <span style="color:#f2cd5a;">20 tasks</span> in a single comma-separated line.',
+  'Lock in with <span style="color:#4ade80;">25m &amp; 50m</span> deep focus blocks.',
+  'Attach <span style="color:#61a6f1;">tutorials &amp; docs</span> right inside your nodes.',
+  'Untangle messy plans with <span style="color:#f09bff;">one-click topologies.</span>',
+  'Feel the <span style="color:#4ade80;">dopamine rush</span> of every green milestone.',
+  'Export <span style="color:#f2cd5a;">9:16 proof-of-work</span> stories for your friends.',
+  'Never lose <span style="color:#00e5ff;">momentum</span> mid-project again.',
+  'Clarity for <span style="color:#fdb256;">solo creators</span> &amp; late-night grinders.',
+  'Switch between <span style="color:#f09bff;">12 studio themes</span> to match your vibe.',
+  'Break <span style="color:#61a6f1;">impossible goals</span> into bite-sized wins.',
+  'Stay <span style="color:#4ade80;">accountable</span> without heavy workspace clutter.',
+  'Plan faster, <span style="color:#f2cd5a;">build smarter,</span> finish stronger.',
+  'Your <span style="color:#00e5ff;">visual second brain</span> for daily execution.',
+  'Stop planning in circlesâ€”<span style="color:#4ade80;">start shipping today.</span>'
+];
+
+let lineIndex = 0;
+const tickerInterval = setInterval(() => {
+  if (heroOverlay.classList.contains('hidden')) return;
+  dynamicLineEl.classList.add('line-exit');
+  setTimeout(() => {
+    lineIndex = (lineIndex + 1) % heroOneLiners.length;
+    dynamicLineEl.innerHTML = heroOneLiners[lineIndex];
+    dynamicLineEl.classList.remove('line-exit');
+    dynamicLineEl.classList.add('line-enter');
+    void dynamicLineEl.offsetWidth;
+    dynamicLineEl.classList.remove('line-enter');
+  }, 240);
+}, 2240);
+
+// Upper-Right Hero Share Button (Shares Link + Empowering Productivity Message)
+const heroShareBtn = document.getElementById('hero-share-btn');
+heroShareBtn.onclick = async () => {
+  const shareUrl = window.location.href;
+  const shareText = `Restructure your life today with Visual Master â€” the zero-bloat visual node workspace & focus partner for students, devs, and fast minds: ${shareUrl}`;
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: 'Visual Master â€” Visual Task Partner',
+        text: shareText,
+        url: shareUrl
+      });
+      return;
+    } catch (_) {}
+  }
+
+  try {
+    await navigator.clipboard.writeText(shareText);
+    heroShareBtn.textContent = 'âœ“ Link Copied!';
+    heroShareBtn.style.background = '#4ade80';
+    setTimeout(() => {
+      heroShareBtn.innerHTML = '&#8599; Share';
+      heroShareBtn.style.background = '#f2cd5a';
+    }, 2000);
+  } catch (_) {
+    prompt('Copy and share Visual Master:', shareText);
+  }
+};
 
 function showCanvasTutorialOnce() {
   if (!hasShownTutorial) {
@@ -25,6 +90,7 @@ function showCanvasTutorialOnce() {
 }
 
 function closeHero(openWizardAfter = false) {
+  clearInterval(tickerInterval);
   heroOverlay.classList.add('closing');
   setTimeout(() => {
     heroOverlay.classList.add('hidden');
@@ -47,9 +113,9 @@ document.getElementById('open-tut-btn').onclick = () => tutorialPopup.classList.
 // --- 2. TOP TUTORIAL PILL ---
 const guideSteps = [
   { chip: 'STEP 1/5', chipBg: '#f2cd5a', chipFg: '#0b0b0e', html: 'Click <b>+ Task</b> or <b>+ Add Link</b> to spawn nodes.' },
-  { chip: 'STEP 2/5', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'On a Link node, click <b>▾</b> to paste a URL, then close <b>▾</b> to open it.' },
-  { chip: 'STEP 3/5', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'Click <b>🗑️</b> in the left Sequence list to delete & auto-bridge to next.' },
-  { chip: 'STEP 4/5', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Open <b>Batch List ▾</b> near Pomodoro to <b>Add On</b> or <b>Rewrite</b>.' },
+  { chip: 'STEP 2/5', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'On a Link node, click <b>&#9662;</b> to paste a URL, then close <b>&#9662;</b> to open it.' },
+  { chip: 'STEP 3/5', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'Click <b>&#128465;</b> in the left Sequence list to delete &amp; auto-bridge to next.' },
+  { chip: 'STEP 4/5', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Open <b>Batch List &#9662;</b> near Pomodoro to <b>Add On</b> or <b>Rewrite</b>.' },
   { chip: 'STEP 5/5', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Click <b>Share</b> to export your 9:16 Instagram/WhatsApp story card!' }
 ];
 let currentPage = 0;
@@ -243,16 +309,14 @@ const batchTextarea = document.getElementById('batch-textarea');
 const batchApplyBtn = document.getElementById('batch-apply-btn');
 let batchMode = 'addon';
 
-batchToggle.onclick = () => {
-  batchWidget.classList.toggle('collapsed');
-};
+batchToggle.onclick = () => { batchWidget.classList.toggle('collapsed'); };
 
 document.querySelectorAll('.batch-tab').forEach(tab => {
   tab.onclick = () => {
     document.querySelectorAll('.batch-tab').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     batchMode = tab.dataset.mode;
-    batchApplyBtn.textContent = batchMode === 'addon' ? 'Append to Last Node →' : 'Overwrite Canvas Nodes →';
+    batchApplyBtn.textContent = batchMode === 'addon' ? 'Append to Last Node â†’' : 'Overwrite Canvas Nodes â†’';
     batchApplyBtn.style.background = batchMode === 'addon' ? '#16a34a' : '#ee6e78';
   };
 });
@@ -280,7 +344,6 @@ batchApplyBtn.onclick = () => {
       if (idx > 0) state.connections.push({ from: id - 1, to: id });
     });
   } else {
-    // Add On: connect from the very last node in current canvas
     let prevNode = state.nodes.length > 0 ? state.nodes[state.nodes.length - 1] : null;
     items.forEach((title, idx) => {
       const id = state.nextId++;
@@ -295,9 +358,7 @@ batchApplyBtn.onclick = () => {
         done: false
       };
       state.nodes.push(newNode);
-      if (prevNode) {
-        state.connections.push({ from: prevNode.id, to: newNode.id });
-      }
+      if (prevNode) state.connections.push({ from: prevNode.id, to: newNode.id });
       prevNode = newNode;
     });
   }

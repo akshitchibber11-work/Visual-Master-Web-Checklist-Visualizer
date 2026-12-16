@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Visual Master — Restructure Your Life Today</title>
+  <title>Visual Master — Control Everything With Your Voice</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -23,9 +23,9 @@
     </button>
 
     <div class="hero-center-stage">
-      <h1 class="hero-title">STOP STARING AT<br><span class="hero-title-accent">DEAD TO-DO LISTS.</span></h1>
+      <h1 class="hero-title">CONTROL EVERYTHING<br><span class="hero-title-accent">WITH YOUR VOICE.</span></h1>
       <p class="hero-empower-sub">
-        Restructure your life today. Make Visual Master your daily task partner.
+        Restructure your life today. Make Visual Master your zero-hands task partner.
       </p>
       <div class="hero-ticker-stage">
         <div id="hero-dynamic-line" class="hero-dynamic-line">
@@ -42,7 +42,7 @@
     </div>
   </section>
 
-  <!-- MASTER TOP-CENTER HUD DROPDOWN BUTTON (TOGGLES ALL WORKSPACE PANELS) -->
+  <!-- MASTER TOP-CENTER HUD DROPDOWN BUTTON -->
   <button id="master-hud-toggle" class="master-hud-btn" title="Show or hide all workspace controls">
     <span class="hud-pulse-dot"></span>
     <span id="master-hud-label">Studio Controls</span>
@@ -56,9 +56,9 @@
         <span class="wizard-badge">&#127908; ZERO-HANDS VOICE CONTROL</span>
         <button id="mic-disc-close" class="icon-close-btn" title="Close">&times;</button>
       </div>
-      <h2>Hands-Free Task Completion</h2>
+      <h2>Control Everything Hands-Free</h2>
       <p class="wizard-sub">
-        Close tasks without touching your keyboard or mouse—just say <strong>"Task 1 to 3 done"</strong> or <strong>"Eat bread done"</strong>.
+        Say <strong>"Everything done"</strong>, <strong>"Maths and bread done"</strong>, <strong>"Everything except sleep done"</strong>, or <strong>"Start timer"</strong> without touching your mouse.
       </p>
       <div class="privacy-notice-card">
         <div class="privacy-title">&#128274; Session-Only Privacy</div>
@@ -87,7 +87,7 @@
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#4ade80; color:#0b0b0e;">2</span>
-          <div><strong>Zero-Hands Voice Mic:</strong> Toggle <b>Mic ON</b> and say <i>"Task 1 done"</i>, <i>"Task 1 to 5 done"</i>, or the task name like <i>"Eat bread done"</i>.</div>
+          <div><strong>Natural Voice Commands:</strong> Toggle <b>Mic ON</b> and click <b>Voice Commands &#9652;</b> in the mic bar to see every supported phrase (pairings, exceptions, timer &amp; reorder controls).</div>
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#ee6e78; color:#fff;">3</span>
@@ -95,7 +95,7 @@
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#00e5ff; color:#0b0b0e;">4</span>
-          <div><strong>Batch List (Add On / Rewrite):</strong> Open <b>Batch List &#9662;</b> near Pomodoro to append new comma-separated tasks to the end of your chain or overwrite the whole board.</div>
+          <div><strong>Batch List (Add On / Rewrite):</strong> Open <b>Batch List &#9652;</b> near Pomodoro to append new comma-separated tasks to the end of your chain or overwrite the whole board.</div>
         </div>
       </div>
       <div class="wizard-footer">
@@ -153,9 +153,8 @@
     </div>
   </div>
 
-  <!-- WORKSPACE HUD LAYER (HIDDEN BY DEFAULT UNTIL TOP-CENTER BUTTON IS CLICKED) -->
+  <!-- WORKSPACE HUD LAYER -->
   <div id="workspace-hud" class="hud-hidden">
-    <!-- TOP BAR -->
     <header id="top-bar">
       <div class="guide-pill" id="guide-pill">
         <span class="guide-step-chip" id="guide-chip">STEP 1/5</span>
@@ -184,11 +183,10 @@
       </div>
     </header>
 
-    <!-- LEFT PANEL -->
     <aside id="left-panel">
       <div class="brand-header">
         <span>VISUAL MASTER</span>
-        <span class="version-tag">v9.0</span>
+        <span class="version-tag">v10.0</span>
       </div>
       <div class="tool-row">
         <button class="tool-btn primary-tool" id="add-node-btn" title="Create New Task">+ Task</button>
@@ -211,8 +209,37 @@
       </div>
     </aside>
 
-    <!-- BOTTOM-LEFT VOICE MIC DOCK -->
+    <!-- BOTTOM-LEFT VOICE MIC DOCK + EXPANDABLE VOCABULARY GUIDE DROPDOWN -->
     <div id="voice-widget">
+      <!-- Expandable Voice Vocabulary Reference Drawer -->
+      <div id="voice-vocab-drawer" class="voice-vocab-drawer hidden">
+        <div class="vocab-header">
+          <span>&#128483;&#65039; VOICE COMMAND GUIDE</span>
+          <button id="vocab-close-btn" class="vocab-close-btn">&times;</button>
+        </div>
+        <div class="vocab-scroll-list">
+          <div class="vocab-cat">GLOBAL BOARD</div>
+          <div class="vocab-row"><span class="v-phrase">"Everything done" / "All done"</span><span class="v-use">Checks every task on canvas</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Nothing done" / "Reset all"</span><span class="v-use">Unchecks all tasks</span></div>
+
+          <div class="vocab-cat">PAIRING &amp; EXCEPTIONS</div>
+          <div class="vocab-row"><span class="v-phrase">"Maths and bread done"</span><span class="v-use">Checks multiple named tasks</span></div>
+          <div class="vocab-row"><span class="v-phrase">"1, 3, 5 done" / "1 to 4 done"</span><span class="v-use">Checks lists or ranges</span></div>
+          <div class="vocab-row"><span class="v-phrase">"First 3 done" / "Last 2 done"</span><span class="v-use">Positional batch check</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Everything except sleep done"</span><span class="v-use">Checks all except named task</span></div>
+
+          <div class="vocab-cat">CASUAL TRIGGERS</div>
+          <div class="vocab-row"><span class="v-phrase">"Finished / Nailed / Sorted [task]"</span><span class="v-use">Natural completion cue</span></div>
+          <div class="vocab-row"><span class="v-phrase">"[Task] not done / still left / undo"</span><span class="v-use">Reopens completed task</span></div>
+
+          <div class="vocab-cat">CANVAS &amp; TIMER</div>
+          <div class="vocab-row"><span class="v-phrase">"Start timer" / "Pause timer"</span><span class="v-use">Controls Pomodoro clock</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Start animation" / "Stop animation"</span><span class="v-use">Toggles sequence pulse</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Reorder circle / grid / triangle"</span><span class="v-use">Switches node topology</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Focus on [task]"</span><span class="v-use">Zooms camera onto node</span></div>
+        </div>
+      </div>
+
       <div class="voice-top-row">
         <div class="voice-indicator">
           <span class="mic-dot"></span>
@@ -221,6 +248,9 @@
         <button id="mic-toggle-btn" class="mic-toggle-btn">Mic OFF</button>
       </div>
       <div id="mic-status-text" class="mic-status-text">Session-only &bull; No audio saved</div>
+      <button id="voice-vocab-toggle" class="voice-vocab-btn" title="View all supported voice commands & usage">
+        &#128214; Voice Words &amp; Usage <span id="vocab-arrow">&#9652;</span>
+      </button>
       <div id="mic-transcript-pill" class="mic-transcript-pill hidden"></div>
     </div>
 
@@ -246,7 +276,7 @@
       </div>
     </div>
 
-    <!-- BOTTOM RIGHT BATCH LIST DROPDOWN (NEAR POMODORO) -->
+    <!-- BOTTOM RIGHT BATCH LIST DROPDOWN -->
     <div id="batch-widget" class="collapsed">
       <div class="batch-header" id="batch-toggle" title="Add On to existing chain or Rewrite canvas nodes">
         <span>&#9889; Batch List</span>

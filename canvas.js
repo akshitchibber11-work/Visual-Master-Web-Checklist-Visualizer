@@ -11,6 +11,8 @@ let startPanY = 0;
 let draggedListId = null;
 let onStateChangeCallback = () => {};
 
+const GROUP_COLORS = ['#f2cd5a', '#61a6f1', '#f09bff', '#ee6e78', '#fdb256', '#4ade80', '#00e5ff'];
+
 export function initCanvas(onStateChange) {
   onStateChangeCallback = onStateChange;
 
@@ -66,12 +68,274 @@ export function applyTransform(smooth = false) {
   viewport.style.backgroundSize = `${24 * scale}px ${24 * scale}px, ${96 * scale}px ${96 * scale}px, ${96 * scale}px ${96 * scale}px`;
 }
 
+// --- GROUP MANAGEMENT API ---
+export function createNewGroup(requestedNum = null) {
+  let id = requestedNum || state.nextGroupId;
+  if (state.groups.some(g => g.id === id)) {
+    id = state.nextGroupId;
+  }
+  if (id >= state.nextGroupId) state.nextGroupId = id + 1;
+
+  const color = GROUP_COLORS[(id - 1) % GROUP_COLORS.length];
+  const grp = { id, name: `Group ${id}`, color };
+  state.groups.push(grp);
+  state.groups.sort((a, b) => a.id - b.id);
+  state.selectedGroupId = id;
+
+  // Ensure Group Manager box opens so user sees the newly created group immediately
+  document.getElementById('group-manager-box')?.classList.remove('hidden');
+  window._refreshGroupDropdown?.();
+  renderCanvas();
+  return grp;
+}
+
+export function renameGroup(groupId, newName = null) {
+  const grp = state.groups.find(g => g.id === groupId);
+  if (!grp) return false;
+
+  state.selectedGroupId = grp.id;
+  document.getElementById('group-manager-box')?.classList.remove('hidden');
+
+  if (newName && newName.trim().length > 0) {
+    grp.name = newName.trim();
+    window._refreshGroupDropdown?.();
+    renderCanvas();
+    return true;
+  }
+
+  // Interactive inline rename inside the sidebar sequence header
+  renderSidebarList();
+  const labelEl = document.querySelector(`.seq-group-name[data-grp-id="${grp.id}"]`);
+  if (labelEl) {
+    labelEl.contentEditable = 'true';
+    labelEl.focus();
+    const range = document.createRange();
+    range.selectNodeContents(labelEl);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+  return true;
+}
+
+export function renameTaskNode(nodeIndex, newTitle = null) {
+  const node = state.nodes[nodeIndex];
+  if (!node) return false;
+
+  if (newTitle && newTitle.trim().length > 0) {
+    node.title = newTitle.trim();
+    renderCanvas();
+    onStateChangeCallback(false);
+    return true;
+  }
+
+  // Focus & select the node's title directly on canvas so user can type immediately
+  focusOnNode(node.id);
+  setTimeout(() => {
+    const titleEl = document.querySelector(`.task-node[data-id="${node.id}"] .node-title`);
+    if (titleEl) {
+      titleEl.focus();
+      const range = document.createRange();
+      range.selectNodeContents(titleEl);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  }, 120);
+  return true;
+}
+
+export function assignTasksToGroup(taskIndices, targetGroupId = null) {
+  let grp = state.groups.find(g => g.id === targetGroupId);
+  if (!grp && targetGroupId) {
+    grp = createNewGroup(targetGroupId);
+  } else if (!grp) {
+    grp = state.groups.length > 0 ? state.groups[state.groups.length - 1] : createNewGroup(1);
+  }
+  state.selectedGroupId = grp.id;
+
+  const movedNodes = [];
+  taskIndices.forEach(idx => {
+    const node = state.nodes[idx];
+    if (node) {
+      node.groupId = grp.id;
+      movedNodes.push(node);
+    }
+  });
+
+  if (movedNodes.length > 0) {
+    const existingOthers = state.nodes.filter(n => n.groupId === grp.id && !movedNodes.includes(n));
+    let anchorX = existingOthers.length > 0 ? existingOthers[existingOthers.length - 1].x + 240 : 310;
+    const anchorY = existingOthers.length > 0 ? existingOthers[0].y : 140 + (grp.id - 1) * 185;
+
+    let prev = existingOthers.length > 0 ? existingOthers[existingOthers.length - 1] : null;
+    movedNodes.forEach((nd, i) => {
+      state.connections = state.connections.filter(c => {
+        if (c.from !== nd.id && c.to !== nd.id) return true;
+        const otherId = c.from === nd.id ? c.to : c.from;
+        const otherNode = state.nodes.find(x => x.id === otherId);
+        return otherNode && otherNode.groupId === grp.id;
+      });
+
+      nd.x = anchorX + i * 240;
+      nd.y = anchorY;
+      if (prev && prev.id !== nd.id) {
+        connectNodeIds(prev.id, nd.id);
+      }
+      prev = nd;
+    });
+  }
+
+  window._refreshGroupDropdown?.();
+  renderCanvas();
+  setTimeout(renderConnections, 60);
+}
+
+export function distributeTasksAcrossAllGroups() {
+  if (state.groups.length === 0) createNewGroup(1);
+  const unassignedIndices = state.nodes
+    .map((n, idx) => (!n.groupId ? idx : -1))
+    .filter(idx => idx !== -1);
+
+  const poolIndices = unassignedIndices.length > 0
+    ? unassignedIndices
+    : state.nodes.map((_, idx) => idx);
+
+  if (poolIndices.length === 0) return false;
+
+  const buckets = new Map();
+  state.groups.forEach(g => buckets.set(g.id, []));
+
+  poolIndices.forEach((nodeIdx, i) => {
+    const targetGrp = state.groups[i % state.groups.length];
+    buckets.get(targetGrp.id).push(nodeIdx);
+  });
+
+  buckets.forEach((indices, grpId) => {
+    if (indices.length > 0) assignTasksToGroup(indices, grpId);
+  });
+
+  return true;
+}
+
+export function deleteGroupById(groupId, deleteTasksToo = false) {
+  const grpIdx = state.groups.findIndex(g => g.id === groupId);
+  if (grpIdx === -1) return false;
+
+  state.groups.splice(grpIdx, 1);
+  state.groupLinks = state.groupLinks.filter(l => l.fromGroup !== groupId && l.toGroup !== groupId);
+
+  if (deleteTasksToo) {
+    const idsToRemove = new Set(state.nodes.filter(n => n.groupId === groupId).map(n => n.id));
+    state.nodes = state.nodes.filter(n => !idsToRemove.has(n.id));
+    state.connections = state.connections.filter(c => !idsToRemove.has(c.from) && !idsToRemove.has(c.to));
+  } else {
+    state.nodes.forEach(n => {
+      if (n.groupId === groupId) n.groupId = null;
+    });
+  }
+
+  if (state.selectedGroupId === groupId) {
+    state.selectedGroupId = state.groups.length > 0 ? state.groups[0].id : null;
+  }
+
+  window._refreshGroupDropdown?.();
+  renderCanvas();
+  onStateChangeCallback(false);
+  return true;
+}
+
+export function linkGroupsDoubleLine(groupAId, groupBId) {
+  if (!groupAId || !groupBId || groupAId === groupBId) return false;
+  if (!state.groups.some(g => g.id === groupAId)) createNewGroup(groupAId);
+  if (!state.groups.some(g => g.id === groupBId)) createNewGroup(groupBId);
+
+  const exists = state.groupLinks.some(
+    l => (l.fromGroup === groupAId && l.toGroup === groupBId) || (l.fromGroup === groupBId && l.toGroup === groupAId)
+  );
+  if (!exists) {
+    state.groupLinks.push({ fromGroup: groupAId, toGroup: groupBId });
+    renderConnections();
+    return true;
+  }
+  return false;
+}
+
+export function getGroupBounds(groupId) {
+  const grpNodes = state.nodes.filter(n => n.groupId === groupId);
+  if (grpNodes.length === 0) return null;
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  grpNodes.forEach(n => {
+    const el = document.querySelector(`.task-node[data-id="${n.id}"]`);
+    const w = el ? el.offsetWidth : 210;
+    const h = el ? el.offsetHeight : 85;
+    if (n.x < minX) minX = n.x;
+    if (n.y < minY) minY = n.y;
+    if (n.x + w > maxX) maxX = n.x + w;
+    if (n.y + h > maxY) maxY = n.y + h;
+  });
+
+  const pad = 26;
+  return {
+    x: minX - pad,
+    y: minY - pad - 10,
+    width: (maxX - minX) + pad * 2,
+    height: (maxY - minY) + pad * 2 + 10,
+    cx: (minX + maxX) / 2,
+    cy: (minY + maxY) / 2
+  };
+}
+
+export function focusOnGroup(groupId) {
+  const grp = state.groups.find(g => g.id === groupId);
+  if (!grp) return false;
+
+  state.selectedGroupId = groupId;
+  window._refreshGroupDropdown?.();
+
+  const bounds = getGroupBounds(groupId);
+  if (!bounds) {
+    renderCanvas();
+    return true;
+  }
+
+  if (!state.savedViewBeforeZoom) {
+    state.savedViewBeforeZoom = {
+      scale: state.view.scale,
+      panX: state.view.panX,
+      panY: state.view.panY
+    };
+  }
+
+  const fitScaleX = (window.innerWidth * 0.58) / Math.max(bounds.width, 260);
+  const fitScaleY = (window.innerHeight * 0.58) / Math.max(bounds.height, 180);
+  const targetScale = Math.min(Math.max(0.55, Math.min(fitScaleX, fitScaleY)), 1.35);
+
+  state.view.scale = targetScale;
+  state.view.panX = window.innerWidth / 2 - bounds.cx * targetScale;
+  state.view.panY = window.innerHeight / 2 - bounds.cy * targetScale;
+
+  applyTransform(true);
+  renderCanvas();
+  setTimeout(renderConnections, 420);
+  return true;
+}
+
 export function focusOnNode(nodeId) {
   const node = state.nodes.find(n => n.id === nodeId);
   if (!node) return;
 
+  if (!state.savedViewBeforeZoom) {
+    state.savedViewBeforeZoom = {
+      scale: state.view.scale,
+      panX: state.view.panX,
+      panY: state.view.panY
+    };
+  }
+
   state.focusedNodeId = nodeId;
-  const targetScale = 1.2;
+  const targetScale = 1.3;
   state.view.scale = targetScale;
   state.view.panX = window.innerWidth / 2 - (node.x + 95) * targetScale;
   state.view.panY = window.innerHeight / 2 - (node.y + 40) * targetScale;
@@ -84,39 +348,77 @@ export function focusOnNode(nodeId) {
       state.focusedNodeId = null;
       renderCanvas();
     }
-  }, 1800);
+  }, 2000);
 }
 
-// Delete node from sidebar trashcan & auto-bridge incoming connections to the very next node in order
+export function zoomOutRestore() {
+  state.focusedNodeId = null;
+  if (state.savedViewBeforeZoom) {
+    state.view.scale = state.savedViewBeforeZoom.scale;
+    state.view.panX = state.savedViewBeforeZoom.panX;
+    state.view.panY = state.savedViewBeforeZoom.panY;
+    state.savedViewBeforeZoom = null;
+  } else {
+    state.view.scale = Math.max(0.65, state.view.scale - 0.35);
+    state.view.panX = 0;
+    state.view.panY = 0;
+  }
+  applyTransform(true);
+  renderCanvas();
+}
+
+export function connectNodeIds(idA, idB) {
+  if (!idA || !idB || idA === idB) return false;
+  const exists = state.connections.some(
+    c => (c.from === idA && c.to === idB) || (c.from === idB && c.to === idA)
+  );
+  if (!exists) {
+    state.connections.push({ from: idA, to: idB });
+    return true;
+  }
+  return false;
+}
+
+export function disconnectNodeIds(idA, idB) {
+  const before = state.connections.length;
+  state.connections = state.connections.filter(
+    c => !((c.from === idA && c.to === idB) || (c.from === idB && c.to === idA))
+  );
+  return state.connections.length !== before;
+}
+
+export function disconnectAllConnections() {
+  state.connections = [];
+  state.groupLinks = [];
+  renderConnections();
+}
+
 export function deleteNodeAndBridge(nodeId) {
   const idx = state.nodes.findIndex(n => n.id === nodeId);
-  if (idx === -1) return;
+  if (idx === -1) return false;
 
-  const nextNode = state.nodes[idx + 1] || null;
+  const targetNode = state.nodes[idx];
+  const sameGroupAfter = state.nodes.slice(idx + 1).find(n => (n.groupId || null) === (targetNode.groupId || null));
+  const nextNode = sameGroupAfter || state.nodes[idx + 1] || null;
+
   const incomingSources = state.connections
     .filter(c => c.to === nodeId)
     .map(c => c.from);
 
-  // Remove node and all old edges attached to it
   state.nodes.splice(idx, 1);
   state.connections = state.connections.filter(c => c.from !== nodeId && c.to !== nodeId);
 
-  // Bridge previous connected nodes directly to the very next node
   if (nextNode) {
     incomingSources.forEach(srcId => {
       if (srcId !== nextNode.id) {
-        const alreadyLinked = state.connections.some(
-          c => (c.from === srcId && c.to === nextNode.id) || (c.from === nextNode.id && c.to === srcId)
-        );
-        if (!alreadyLinked) {
-          state.connections.push({ from: srcId, to: nextNode.id });
-        }
+        connectNodeIds(srcId, nextNode.id);
       }
     });
   }
 
   renderCanvas();
   onStateChangeCallback(false);
+  return true;
 }
 
 export function reorderNodesLayout(topology = state.activeTopology) {
@@ -164,24 +466,41 @@ export function reorderNodesLayout(topology = state.activeTopology) {
       row++;
     }
   } else {
-    const cols = Math.max(2, Math.ceil(Math.sqrt(n)));
-    const startX = 290;
-    const startY = 120;
-    const gapX = 250;
-    const gapY = 140;
+    let currentY = 135;
+    const startX = 300;
+    const gapX = 245;
+    const rowGapY = 140;
 
-    state.nodes.forEach((node, idx) => {
-      const row = Math.floor(idx / cols);
-      const col = idx % cols;
-      const effectiveCol = row % 2 === 0 ? col : cols - 1 - col;
-      node.x = startX + effectiveCol * gapX;
-      node.y = startY + row * gapY;
+    const looseNodes = state.nodes.filter(nd => !nd.groupId);
+    if (looseNodes.length > 0) {
+      const maxPerRow = 4;
+      looseNodes.forEach((node, i) => {
+        const r = Math.floor(i / maxPerRow);
+        const c = i % maxPerRow;
+        node.x = startX + c * gapX;
+        node.y = currentY + r * rowGapY;
+      });
+      currentY += Math.ceil(looseNodes.length / maxPerRow) * rowGapY + 55;
+    }
+
+    state.groups.forEach(grp => {
+      const grpNodes = state.nodes.filter(nd => nd.groupId === grp.id);
+      if (grpNodes.length === 0) return;
+      const maxPerRow = 4;
+      grpNodes.forEach((node, i) => {
+        const r = Math.floor(i / maxPerRow);
+        const c = i % maxPerRow;
+        node.x = startX + c * gapX;
+        node.y = currentY + r * rowGapY;
+      });
+      currentY += Math.ceil(grpNodes.length / maxPerRow) * rowGapY + 65;
     });
   }
 
   state.view.scale = 1;
   state.view.panX = 0;
   state.view.panY = 0;
+  state.savedViewBeforeZoom = null;
   applyTransform(true);
   renderCanvas();
   setTimeout(renderConnections, 420);
@@ -198,6 +517,11 @@ export function renderCanvas() {
 
   state.nodes.forEach((node, index) => {
     const displayNum = index + 1;
+    const grp = node.groupId ? state.groups.find(g => g.id === node.groupId) : null;
+    const grpBadgeHtml = grp && state.showGroupVisuals
+      ? `<span class="node-grp-tag" style="background:${grp.color}; color:#0b0b0e;">G${grp.id}</span>`
+      : '';
+
     const el = document.createElement('div');
     el.className = 'task-node';
     if (node.done) el.classList.add('completed');
@@ -229,7 +553,10 @@ export function renderCanvas() {
 
     el.innerHTML = `
       <div class="node-header">
-        <span class="node-num" style="background:${node.done ? '#16a34a' : node.color}">#${displayNum}</span>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span class="node-num" style="background:${node.done ? '#16a34a' : node.color}">#${displayNum}</span>
+          ${grpBadgeHtml}
+        </div>
         <div class="node-actions">
           ${linkDropBtnHtml}
           <input type="color" class="node-color-picker" value="${node.color}" title="Node Color">
@@ -288,7 +615,6 @@ export function renderCanvas() {
       if (node.isLink && !node.linkOpen && node.url) renderCanvas();
     });
 
-    // Link Node Dropdown Toggle & Paste Input
     if (node.isLink) {
       const dropBtn = el.querySelector('.node-link-drop-btn');
       dropBtn.addEventListener('click', (e) => {
@@ -342,63 +668,208 @@ export function renderCanvas() {
   renderConnections();
 }
 
+function appendSidebarNodeRow(container, node, globalIndex, indented = false) {
+  const item = document.createElement('div');
+  item.className = `node-list-item ${indented ? 'indented' : ''}`;
+  item.draggable = true;
+  const badgeColor = node.done ? '#16a34a' : node.color;
+  const prefixIcon = node.isLink ? '🔗 ' : '';
+
+  item.innerHTML = `
+    <div class="node-list-left">
+      <span class="node-badge" style="background:${badgeColor}">${globalIndex + 1}</span>
+      <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${prefixIcon}${node.title}</span>
+    </div>
+    <button class="sidebar-trash-btn" title="Delete & auto-connect to next node">&#128465;</button>
+  `;
+
+  item.querySelector('.sidebar-trash-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    deleteNodeAndBridge(node.id);
+  });
+
+  item.addEventListener('dragstart', () => {
+    draggedListId = node.id;
+  });
+
+  item.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    if (draggedListId !== node.id) item.classList.add('drag-over');
+  });
+
+  item.addEventListener('dragleave', () => {
+    item.classList.remove('drag-over');
+  });
+
+  item.addEventListener('drop', (e) => {
+    e.preventDefault();
+    item.classList.remove('drag-over');
+    if (draggedListId && draggedListId !== node.id) {
+      if (connectNodeIds(draggedListId, node.id)) {
+        renderConnections();
+      }
+    }
+    draggedListId = null;
+  });
+
+  container.appendChild(item);
+}
+
 export function renderSidebarList() {
   nodeListEl.innerHTML = '';
-  state.nodes.forEach((node, index) => {
-    const item = document.createElement('div');
-    item.className = 'node-list-item';
-    item.draggable = true;
-    const badgeColor = node.done ? '#16a34a' : node.color;
-    const prefixIcon = node.isLink ? '🔗 ' : '';
 
-    item.innerHTML = `
-      <div class="node-list-left">
-        <span class="node-badge" style="background:${badgeColor}">${index + 1}</span>
-        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${prefixIcon}${node.title}</span>
+  const looseNodes = state.nodes
+    .map((node, globalIndex) => ({ node, globalIndex }))
+    .filter(({ node }) => !node.groupId);
+
+  looseNodes.forEach(({ node, globalIndex }) => {
+    appendSidebarNodeRow(nodeListEl, node, globalIndex, false);
+  });
+
+  state.groups.forEach(grp => {
+    const grpNodes = state.nodes
+      .map((node, globalIndex) => ({ node, globalIndex }))
+      .filter(({ node }) => node.groupId === grp.id);
+
+    const header = document.createElement('div');
+    header.className = 'seq-group-header';
+    if (state.selectedGroupId === grp.id) header.classList.add('active-group');
+    header.innerHTML = `
+      <div style="display:flex; align-items:center; gap:6px; overflow:hidden;">
+        <span class="seq-grp-dot" style="background:${grp.color}; flex-shrink:0;"></span>
+        <span class="seq-group-name" data-grp-id="${grp.id}" style="outline:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${grp.name}</span>
+        <span class="seq-grp-count">(${grpNodes.length})</span>
       </div>
-      <button class="sidebar-trash-btn" title="Delete & auto-connect to next node">&#128465;</button>
+      <button class="seq-grp-add-btn" title="Add a node inside ${grp.name}">+</button>
     `;
 
-    item.querySelector('.sidebar-trash-btn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      deleteNodeAndBridge(node.id);
+    const nameSpan = header.querySelector('.seq-group-name');
+    nameSpan.addEventListener('input', () => {
+      grp.name = nameSpan.textContent.trim() || `Group ${grp.id}`;
+      window._refreshGroupDropdown?.();
+      renderConnections();
     });
-
-    item.addEventListener('dragstart', () => {
-      draggedListId = node.id;
+    nameSpan.addEventListener('blur', () => {
+      nameSpan.contentEditable = 'false';
+      renderSidebarList();
     });
-
-    item.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      if (draggedListId !== node.id) item.classList.add('drag-over');
-    });
-
-    item.addEventListener('dragleave', () => {
-      item.classList.remove('drag-over');
-    });
-
-    item.addEventListener('drop', (e) => {
-      e.preventDefault();
-      item.classList.remove('drag-over');
-      if (draggedListId && draggedListId !== node.id) {
-        const exists = state.connections.some(
-          c => (c.from === draggedListId && c.to === node.id) || (c.from === node.id && c.to === draggedListId)
-        );
-        if (!exists) {
-          state.connections.push({ from: draggedListId, to: node.id });
-          renderConnections();
-        }
+    nameSpan.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        nameSpan.blur();
       }
-      draggedListId = null;
     });
 
-    nodeListEl.appendChild(item);
+    header.onclick = (e) => {
+      if (e.target === nameSpan && nameSpan.isContentEditable) return;
+      state.selectedGroupId = grp.id;
+      window._refreshGroupDropdown?.();
+      renderSidebarList();
+    };
+
+    header.ondblclick = (e) => {
+      e.stopPropagation();
+      renameGroup(grp.id, null);
+    };
+
+    header.querySelector('.seq-grp-add-btn').onclick = (e) => {
+      e.stopPropagation();
+      window._addTaskToGroup?.(grp.id);
+    };
+
+    nodeListEl.appendChild(header);
+
+    if (grpNodes.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'seq-group-empty';
+      empty.textContent = 'Empty — say "Add task 1, 2 to group"';
+      nodeListEl.appendChild(empty);
+    }
+
+    grpNodes.forEach(({ node, globalIndex }) => {
+      appendSidebarNodeRow(nodeListEl, node, globalIndex, true);
+    });
   });
 }
 
 export function renderConnections() {
   svgLayer.innerHTML = '';
   const defaultLineColor = getContrastIsDark(state.bgColor) ? '#00e5ff' : '#0b0b0e';
+
+  if (state.showGroupVisuals) {
+    state.groups.forEach(grp => {
+      const b = getGroupBounds(grp.id);
+      if (!b) return;
+
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      rect.setAttribute('x', b.x + 5000);
+      rect.setAttribute('y', b.y + 5000);
+      rect.setAttribute('width', b.width);
+      rect.setAttribute('height', b.height);
+      rect.setAttribute('rx', '26');
+      rect.setAttribute('ry', '26');
+      rect.setAttribute('fill', 'rgba(242, 205, 90, 0.08)');
+      rect.setAttribute('stroke', '#f2cd5a');
+      rect.setAttribute('stroke-width', '3');
+      rect.setAttribute('stroke-dasharray', '10 7');
+      svgLayer.appendChild(rect);
+
+      const labelWidth = Math.max(78, grp.name.length * 8 + 24);
+      const labelBg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      labelBg.setAttribute('x', b.x + 14 + 5000);
+      labelBg.setAttribute('y', b.y - 12 + 5000);
+      labelBg.setAttribute('width', String(labelWidth));
+      labelBg.setAttribute('height', '22');
+      labelBg.setAttribute('rx', '11');
+      labelBg.setAttribute('fill', '#f2cd5a');
+      labelBg.setAttribute('stroke', '#0b0b0e');
+      labelBg.setAttribute('stroke-width', '1.8');
+      svgLayer.appendChild(labelBg);
+
+      const labelTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      labelTxt.setAttribute('x', b.x + 14 + labelWidth / 2 + 5000);
+      labelTxt.setAttribute('y', b.y + 3 + 5000);
+      labelTxt.setAttribute('text-anchor', 'middle');
+      labelTxt.setAttribute('fill', '#0b0b0e');
+      labelTxt.setAttribute('font-size', '11');
+      labelTxt.setAttribute('font-weight', '900');
+      labelTxt.textContent = grp.name.toUpperCase();
+      svgLayer.appendChild(labelTxt);
+    });
+
+    state.groupLinks.forEach(link => {
+      const b1 = getGroupBounds(link.fromGroup);
+      const b2 = getGroupBounds(link.toGroup);
+      if (!b1 || !b2) return;
+
+      const x1 = b1.cx + 5000;
+      const y1 = b1.cy + 5000;
+      const x2 = b2.cx + 5000;
+      const y2 = b2.cy + 5000;
+
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const perpX = -Math.sin(angle) * 5;
+      const perpY = Math.cos(angle) * 5;
+
+      const lineA = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      lineA.setAttribute('x1', x1 + perpX);
+      lineA.setAttribute('y1', y1 + perpY);
+      lineA.setAttribute('x2', x2 + perpX);
+      lineA.setAttribute('y2', y2 + perpY);
+      lineA.setAttribute('stroke', '#f2cd5a');
+      lineA.setAttribute('stroke-width', '2.8');
+      svgLayer.appendChild(lineA);
+
+      const lineB = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      lineB.setAttribute('x1', x1 - perpX);
+      lineB.setAttribute('y1', y1 - perpY);
+      lineB.setAttribute('x2', x2 - perpX);
+      lineB.setAttribute('y2', y2 - perpY);
+      lineB.setAttribute('stroke', '#f2cd5a');
+      lineB.setAttribute('stroke-width', '2.8');
+      svgLayer.appendChild(lineB);
+    });
+  }
 
   state.connections.forEach(conn => {
     const fromEl = document.querySelector(`.task-node[data-id="${conn.from}"]`);

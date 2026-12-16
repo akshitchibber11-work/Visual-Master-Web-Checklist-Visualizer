@@ -1,5 +1,13 @@
 import { state, STUDIO_PALETTES, getContrastIsDark } from './state.js';
-import { initCanvas, renderCanvas, renderConnections, reorderNodesLayout, focusOnNode } from './canvas.js';
+import {
+  initCanvas,
+  renderCanvas,
+  renderConnections,
+  reorderNodesLayout,
+  focusOnNode,
+  connectNodeIds,
+  createNewGroup
+} from './canvas.js';
 import { initAnimator } from './animator.js';
 import { initWizard, openWizardModal } from './wizard.js';
 import { initPomodoro } from './pomodoro.js';
@@ -25,12 +33,195 @@ function setHudVisible(show) {
     masterHudArrow.innerHTML = '&#9662;';
   }
 }
+window._setHudVisible = setHudVisible;
 
 masterHudBtn.onclick = () => {
   setHudVisible(workspaceHud.classList.contains('hud-hidden'));
 };
 
-// --- 2. VOICE VOCABULARY REFERENCE DROPDOWN ---
+// --- 2. SPEAK TO CREATE FLOWCHART STAGING STUDIO (REPLACES BATCH LIST) ---
+const speakCreateWidget = document.getElementById('speak-create-widget');
+const speakCreateToggle = document.getElementById('speak-create-toggle');
+const scManualInput = document.getElementById('sc-manual-input');
+const scTargetTag = document.getElementById('sc-target-tag');
+const scFlowchartBox = document.getElementById('sc-flowchart-box');
+const vcreateModal = document.getElementById('voice-create-modal');
+
+let stagedItems = [];
+let stagedGroupId = null;
+
+function renderSpeakCreateFlowchart() {
+  const grp = stagedGroupId ? state.groups.find(g => g.id === stagedGroupId) : null;
+  if (grp) {
+    scTargetTag.textContent = `Target: ${grp.name}`;
+    scTargetTag.style.borderColor = grp.color;
+  } else if (stagedGroupId) {
+    scTargetTag.textContent = `Target: Group ${stagedGroupId} (Auto-Create)`;
+  } else {
+    scTargetTag.textContent = 'Target: Main Sequence';
+  }
+
+  scFlowchartBox.innerHTML = '';
+  if (stagedItems.length === 0) {
+    scFlowchartBox.innerHTML = '<div class="sc-empty-state">Speak a task command or type above to preview your flowchart...</div>';
+    return;
+  }
+
+  stagedItems.forEach((title, idx) => {
+    const nodeEl = document.createElement('div');
+    nodeEl.className = 'sc-flow-node';
+    nodeEl.innerHTML = `
+      <span class="sc-flow-num">#${state.nodes.length + idx + 1}</span>
+      <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${title}</span>
+    `;
+    scFlowchartBox.appendChild(nodeEl);
+
+    if (idx < stagedItems.length - 1) {
+      const arrow = document.createElement('div');
+      arrow.className = 'sc-flow-arrow';
+      arrow.textContent = '↓';
+      scFlowchartBox.appendChild(arrow);
+    }
+  });
+}
+
+function openSpeakCreateDrawer() {
+  speakCreateWidget.classList.remove('collapsed');
+  renderSpeakCreateFlowchart();
+}
+window._openSpeakCreateDrawer = openSpeakCreateDrawer;
+
+window._stageSpeakCreateTasks = (items, targetGroupId = null, rawHeard = '') => {
+  stagedItems = items;
+  stagedGroupId = targetGroupId;
+  scManualInput.value = rawHeard || items.join(', ');
+  openSpeakCreateDrawer();
+};
+
+function clearSpeakCreateStaging() {
+  stagedItems = [];
+  stagedGroupId = null;
+  scManualInput.value = '';
+  renderSpeakCreateFlowchart();
+}
+window._denySpeakCreate = () => {
+  clearSpeakCreateStaging();
+};
+
+function approveSpeakCreateStaging() {
+  if (stagedItems.length === 0) return;
+  let targetGrp = null;
+  if (stagedGroupId) {
+    targetGrp = state.groups.find(g => g.id === stagedGroupId) || createNewGroup(stagedGroupId);
+  }
+  addItemsToTarget(targetGrp ? targetGrp.id : null, stagedItems);
+  clearSpeakCreateStaging();
+  vcreateModal?.classList.add('hidden');
+}
+window._approveSpeakCreate = approveSpeakCreateStaging;
+
+speakCreateToggle.onclick = () => {
+  speakCreateWidget.classList.toggle('collapsed');
+  if (!speakCreateWidget.classList.contains('collapsed')) {
+    renderSpeakCreateFlowchart();
+  }
+};
+
+scManualInput.addEventListener('input', () => {
+  const items = scManualInput.value.split(',').map(t => t.trim()).filter(Boolean);
+  stagedItems = items;
+  renderSpeakCreateFlowchart();
+});
+
+document.getElementById('sc-deny-btn').onclick = () => clearSpeakCreateStaging();
+document.getElementById('sc-approve-btn').onclick = () => approveSpeakCreateStaging();
+document.getElementById('vcreate-close-btn').onclick = () => vcreateModal.classList.add('hidden');
+
+// --- 3. GROUP MANAGER DROPDOWN ---
+const groupToggleBtn = document.getElementById('group-dropdown-toggle');
+const groupManagerBox = document.getElementById('group-manager-box');
+const groupSelect = document.getElementById('group-select');
+const groupTasksInput = document.getElementById('group-tasks-input');
+
+function refreshGroupDropdown() {
+  groupSelect.innerHTML = '';
+  if (state.groups.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = 'No groups yet';
+    groupSelect.appendChild(opt);
+    return;
+  }
+  state.groups.forEach(g => {
+    const opt = document.createElement('option');
+    opt.value = g.id;
+    opt.textContent = g.name;
+    if (g.id === state.selectedGroupId) opt.selected = true;
+    groupSelect.appendChild(opt);
+  });
+}
+window._refreshGroupDropdown = refreshGroupDropdown;
+refreshGroupDropdown();
+
+groupToggleBtn.onclick = () => {
+  groupManagerBox.classList.toggle('hidden');
+  refreshGroupDropdown();
+};
+
+groupSelect.onchange = () => {
+  state.selectedGroupId = groupSelect.value ? parseInt(groupSelect.value, 10) : null;
+};
+
+document.getElementById('create-group-btn').onclick = () => {
+  createNewGroup();
+};
+
+function addItemsToTarget(groupId, titles) {
+  const grp = groupId ? state.groups.find(g => g.id === groupId) : null;
+  const matchingPool = state.nodes.filter(n => (n.groupId || null) === (grp ? grp.id : null));
+  let prevNode = matchingPool.length > 0 ? matchingPool[matchingPool.length - 1] : null;
+  const paletteAccents = ['#737fcc', '#ee6e78', '#61a6f1', '#fdb256', '#f09bff', '#f2cd5a'];
+
+  titles.forEach((title, idx) => {
+    const id = state.nextId++;
+    const baseY = grp ? 150 + grp.id * 175 : 160;
+    const baseX = prevNode ? prevNode.x + 240 : 310;
+    const newNode = {
+      id,
+      groupId: grp ? grp.id : null,
+      title,
+      x: baseX,
+      y: prevNode ? prevNode.y : baseY,
+      color: paletteAccents[(state.nodes.length + idx) % paletteAccents.length],
+      done: false
+    };
+    state.nodes.push(newNode);
+    if (prevNode) {
+      connectNodeIds(prevNode.id, newNode.id);
+    }
+    prevNode = newNode;
+  });
+
+  renderCanvas();
+  reorderNodesLayout(state.activeTopology);
+  updateProgressUI(false);
+}
+
+window._addTaskToGroup = (groupId) => {
+  state.selectedGroupId = groupId;
+  refreshGroupDropdown();
+  addItemsToTarget(groupId, ['Add text on your own']);
+};
+
+document.getElementById('group-add-tasks-btn').onclick = () => {
+  const items = groupTasksInput.value.split(',').map(t => t.trim()).filter(Boolean);
+  if (items.length === 0) return;
+  const targetGrp = state.selectedGroupId ? state.groups.find(g => g.id === state.selectedGroupId) : createNewGroup(1);
+  addItemsToTarget(targetGrp.id, items);
+  groupTasksInput.value = '';
+};
+
+// --- 4. VOICE VOCABULARY REFERENCE DROPDOWN ---
 const vocabDrawer = document.getElementById('voice-vocab-drawer');
 const vocabToggleBtn = document.getElementById('voice-vocab-toggle');
 const vocabArrow = document.getElementById('vocab-arrow');
@@ -47,7 +238,7 @@ document.getElementById('vocab-close-btn').onclick = (e) => {
   vocabArrow.innerHTML = '&#9652;';
 };
 
-// --- 3. HERO 24 KINETIC ONE-LINERS (2s PER LINE) + UPPER-RIGHT SHARE ---
+// --- 5. HERO 24 KINETIC ONE-LINERS (2s PER LINE) + UPPER-RIGHT SHARE ---
 const heroOverlay = document.getElementById('hero-overlay');
 const dynamicLineEl = document.getElementById('hero-dynamic-line');
 const micDisclaimerModal = document.getElementById('mic-disclaimer-modal');
@@ -58,16 +249,16 @@ let hasShownTutorial = false;
 const heroOneLiners = [
   'Control <span style="color:#4ade80;">everything</span> with your voice.',
   'Save <span style="color:#4ade80;">time.</span>',
-  'Say <span style="color:#f2cd5a;">"Done wale dikhao"</span> or <span style="color:#00e5ff;">"To-do dikhao"</span> hands-free.',
+  'Say <span style="color:#f2cd5a;">"Create task banana"</span> then <span style="color:#00e5ff;">"Approve"</span> or <span style="color:#ee6e78;">"Deny."</span>',
   'Built for <span style="color:#00e5ff;">ADHD minds</span> that move fast.',
-  'A visual superpower for <span style="color:#f09bff;">students &amp; exam prep.</span>',
+  'Connect groups with <span style="color:#f2cd5a;">yellow dotted enclosures</span> &amp; double lines.',
   'Map <span style="color:#61a6f1;">code, games &amp; sprints</span> in seconds.',
   'Designed for <span style="color:#fdb256;">officials, leaders &amp; builders.</span>',
-  'Pair tasks naturally: <span style="color:#4ade80;">"Maths and bread done."</span>',
+  'Pair items naturally: <span style="color:#4ade80;">"Maths and bread done."</span>',
   'Replace <span style="color:#ee6e78;">overthinking</span> with instant execution.',
-  'Spot <span style="color:#ee6e78;">bottlenecks</span> in live red-and-green pulse.',
+  'Say <span style="color:#00e5ff;">"Switch to color 3"</span> to change themes hands-free.',
   'Zero bloat—<span style="color:#00e5ff;">lightning fast</span> on any device.',
-  'Brain-dump <span style="color:#f2cd5a;">20 tasks</span> in a single comma-separated line.',
+  'Create tasks <span style="color:#f2cd5a;">inside any group</span> with one sentence.',
   'Say <span style="color:#4ade80;">"Timer chalao"</span> to launch focus blocks by voice.',
   'Attach <span style="color:#61a6f1;">tutorials &amp; docs</span> right inside your nodes.',
   'Untangle messy plans with <span style="color:#f09bff;">one-click topologies.</span>',
@@ -160,13 +351,13 @@ document.getElementById('tut-close-btn').onclick = () => tutorialPopup.classList
 document.getElementById('tut-got-it-btn').onclick = () => tutorialPopup.classList.add('hidden');
 document.getElementById('open-tut-btn').onclick = () => tutorialPopup.classList.remove('hidden');
 
-// --- 4. TOP TUTORIAL PILL ---
+// --- 6. TOP TUTORIAL PILL (SINGULAR "TASK" WORDING) ---
 const guideSteps = [
-  { chip: 'STEP 1/5', chipBg: '#f2cd5a', chipFg: '#0b0b0e', html: 'Click <b>+ Task</b> or <b>+ Add Link</b> to spawn nodes.' },
-  { chip: 'STEP 2/5', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Toggle <b>Mic ON</b> &amp; open <b>Voice Words &amp; Usage &#9652;</b> for EN + Hinglish commands.' },
-  { chip: 'STEP 3/5', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'Click <b>&#128465;</b> in the left Sequence list to delete &amp; auto-bridge.' },
-  { chip: 'STEP 4/5', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Say <i>"Add on batch list"</i> or <i>"Rewrite batch list"</i> anytime.' },
-  { chip: 'STEP 5/5', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'Say <i>"Share and download"</i> for instant 9:16 Instagram/WhatsApp stories!' }
+  { chip: 'STEP 1/5', chipBg: '#f2cd5a', chipFg: '#0b0b0e', html: 'Say <i>"Create task banana"</i> then <i>"Approve"</i> or <i>"Deny"</i>.' },
+  { chip: 'STEP 2/5', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Say <i>"Add group"</i> &amp; <i>"Create task maths inside group 1"</i>.' },
+  { chip: 'STEP 3/5', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'Say <i>"Connect group 1 to group 2"</i> for a double connector line.' },
+  { chip: 'STEP 4/5', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Say <i>"Hide controls"</i> or <i>"Show controls"</i> anytime.' },
+  { chip: 'STEP 5/5', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'Say <i>"Zoom in on group 1"</i> &amp; <i>"Zoom out"</i> anytime!' }
 ];
 let currentPage = 0;
 
@@ -185,7 +376,7 @@ renderGuideBar();
 document.getElementById('guide-prev').onclick = () => { currentPage = (currentPage - 1 + guideSteps.length) % guideSteps.length; renderGuideBar(); };
 document.getElementById('guide-next').onclick = () => { currentPage = (currentPage + 1) % guideSteps.length; renderGuideBar(); };
 
-// --- 5. 12 STUDIO PALETTES + COLOR WHEEL ---
+// --- 7. 12 STUDIO PALETTES + COLOR WHEEL ---
 const paletteGrid = document.getElementById('palette-grid');
 const bgColorWheel = document.getElementById('bg-color-wheel');
 
@@ -208,19 +399,20 @@ export function applyTheme(bgHex) {
   bgColorWheel.value = bgHex;
   renderConnections();
 }
+window._applyTheme = applyTheme;
 
-STUDIO_PALETTES.forEach(p => {
+STUDIO_PALETTES.forEach((p, idx) => {
   const btn = document.createElement('div');
   btn.className = 'swatch';
   btn.style.background = p.bg;
-  btn.title = `${p.label} (${p.bg})`;
+  btn.title = `#${idx + 1} ${p.label} (${p.bg})`;
   btn.onclick = () => applyTheme(p.bg);
   paletteGrid.appendChild(btn);
 });
 bgColorWheel.oninput = (e) => applyTheme(e.target.value);
 applyTheme('#61a6f1');
 
-// --- 6. REORDER SPLIT DROPDOWN ---
+// --- 8. REORDER SPLIT DROPDOWN ---
 const reorderMenuToggle = document.getElementById('reorder-menu-toggle');
 const topologyMenu = document.getElementById('topology-menu');
 
@@ -240,7 +432,7 @@ window.addEventListener('click', () => {
   topologyMenu.classList.add('hidden');
 });
 
-// --- 7. EXPANDABLE GREEN PROGRESS PIE, FILTER TABS & WAVE EFFECT ---
+// --- 9. EXPANDABLE GREEN PROGRESS PIE, FILTER TABS & WAVE EFFECT ---
 const progressWidget = document.getElementById('progress-widget');
 const progressToggle = document.getElementById('progress-toggle');
 const pieCircle = document.getElementById('pie-circle');
@@ -308,7 +500,7 @@ function updateProgressUI(celebrate = false) {
   if (filtered.length === 0) {
     const empty = document.createElement('div');
     empty.style.cssText = 'font-size:0.76rem; color:var(--muted); text-align:center; padding:10px 0; font-weight:700;';
-    empty.textContent = currentDrawerFilter === 'done' ? 'No tasks completed yet.' : 'All tasks completed!';
+    empty.textContent = currentDrawerFilter === 'done' ? 'No task completed yet.' : 'All completed!';
     drawerTaskList.appendChild(empty);
   } else {
     filtered.forEach(({ node, idx }) => {
@@ -333,7 +525,7 @@ function updateProgressUI(celebrate = false) {
   }
 }
 
-// --- 8. CONFETTI BURST ---
+// --- 10. CONFETTI BURST ---
 const confettiCanvas = document.getElementById('confetti-canvas');
 const ctx = confettiCanvas.getContext('2d');
 let particles = [];
@@ -360,79 +552,44 @@ function animateConfetti() {
   if (particles.length > 0) requestAnimationFrame(animateConfetti);
 }
 
-// --- 9. + TASK & + ADD LINK BUTTONS ---
+// --- 11. + TASK & + LINK BUTTONS ---
 document.getElementById('add-node-btn').onclick = () => {
-  const paletteAccents = ['#737fcc', '#ee6e78', '#61a6f1', '#fdb256', '#f09bff', '#f2cd5a'];
-  const randomColor = paletteAccents[state.nodes.length % paletteAccents.length];
-  const offset = (state.nodes.length % 6) * 28;
-  state.nodes.push({ id: state.nextId++, title: 'Add text on your own', x: (340 - state.view.panX) / state.view.scale + offset, y: (170 - state.view.panY) / state.view.scale + offset, color: randomColor, done: false });
-  renderCanvas();
-  updateProgressUI(false);
+  addItemsToTarget(null, ['Add text on your own']);
 };
 
 document.getElementById('add-link-btn').onclick = () => {
+  const matchingPool = state.nodes.filter(n => !n.groupId);
+  const prevNode = matchingPool.length > 0 ? matchingPool[matchingPool.length - 1] : null;
   const offset = (state.nodes.length % 6) * 28;
-  state.nodes.push({ id: state.nextId++, title: 'Tutorial', url: '', isLink: true, linkOpen: true, x: (360 - state.view.panX) / state.view.scale + offset, y: (190 - state.view.panY) / state.view.scale + offset, color: '#61a6f1', done: false });
-  renderCanvas();
-  updateProgressUI(false);
-};
-
-// --- 10. BATCH LIST DROPDOWN ---
-const batchWidget = document.getElementById('batch-widget');
-const batchToggle = document.getElementById('batch-toggle');
-const batchTextarea = document.getElementById('batch-textarea');
-const batchApplyBtn = document.getElementById('batch-apply-btn');
-let batchMode = 'addon';
-
-batchToggle.onclick = () => { batchWidget.classList.toggle('collapsed'); };
-
-document.querySelectorAll('.batch-tab').forEach(tab => {
-  tab.onclick = () => {
-    document.querySelectorAll('.batch-tab').forEach(t => t.classList.remove('active'));
-    tab.classList.add('active');
-    batchMode = tab.dataset.mode;
-    batchApplyBtn.textContent = batchMode === 'addon' ? 'Append to Last Node →' : 'Overwrite Canvas Nodes →';
-    batchApplyBtn.style.background = batchMode === 'addon' ? '#16a34a' : '#ee6e78';
+  const newNode = {
+    id: state.nextId++,
+    groupId: null,
+    title: 'Tutorial',
+    url: '',
+    isLink: true,
+    linkOpen: true,
+    x: (360 - state.view.panX) / state.view.scale + offset,
+    y: (190 - state.view.panY) / state.view.scale + offset,
+    color: '#61a6f1',
+    done: false
   };
-});
-
-batchApplyBtn.onclick = () => {
-  const items = batchTextarea.value.split(',').map(t => t.trim()).filter(Boolean);
-  if (items.length === 0) return;
-  const paletteAccents = ['#737fcc', '#ee6e78', '#61a6f1', '#fdb256', '#f09bff', '#f2cd5a'];
-
-  if (batchMode === 'rewrite') {
-    state.nodes = [];
-    state.connections = [];
-    state.nextId = 1;
-    items.forEach((title, idx) => {
-      const id = state.nextId++;
-      state.nodes.push({ id, title, x: 300 + idx * 240, y: 180, color: paletteAccents[idx % paletteAccents.length], done: false });
-      if (idx > 0) state.connections.push({ from: id - 1, to: id });
-    });
-  } else {
-    let prevNode = state.nodes.length > 0 ? state.nodes[state.nodes.length - 1] : null;
-    items.forEach((title, idx) => {
-      const id = state.nextId++;
-      const startX = prevNode ? prevNode.x + 240 : 320;
-      const startY = prevNode ? prevNode.y : 180;
-      const newNode = { id, title, x: startX, y: startY, color: paletteAccents[(state.nodes.length + idx) % paletteAccents.length], done: false };
-      state.nodes.push(newNode);
-      if (prevNode) state.connections.push({ from: prevNode.id, to: newNode.id });
-      prevNode = newNode;
-    });
-  }
-
-  batchTextarea.value = '';
+  state.nodes.push(newNode);
+  if (prevNode) connectNodeIds(prevNode.id, newNode.id);
   renderCanvas();
-  reorderNodesLayout(state.activeTopology);
   updateProgressUI(false);
 };
 
-// --- 11. BOOTSTRAP ---
+// --- 12. BOOTSTRAP ---
 initCanvas((celebrate) => updateProgressUI(celebrate));
 initAnimator();
 initWizard(applyTheme, (celebrate) => {
+  state.groups = [];
+  state.groupLinks = [];
+  state.nextGroupId = 1;
+  state.selectedGroupId = null;
+  state.nodes.forEach(n => { n.groupId = null; });
+  refreshGroupDropdown();
+  renderCanvas();
   updateProgressUI(celebrate);
   showStartupOnboarding();
 });

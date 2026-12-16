@@ -49,6 +49,27 @@
     <span id="master-hud-arrow">&#9662;</span>
   </button>
 
+  <!-- CENTER POP-UP: VOICE QUICK-CREATE PROMPT (TRIGGERS ON "CREATE TASK") -->
+  <div id="voice-create-modal" class="modal-backdrop hidden">
+    <div class="wizard-card quick-create-box">
+      <div class="wizard-top-bar">
+        <span class="wizard-badge">&#127908; VOICE TASK CREATOR</span>
+        <button id="vcreate-close-btn" class="icon-close-btn" title="Close">&times;</button>
+      </div>
+      <h2>Speak Your Task Sequence</h2>
+      <p class="wizard-sub">
+        Say a single task or chain several together—e.g. <strong>"Banana"</strong>, <strong>"Buy milk and workout"</strong>, or <strong>"Revise physics inside group 2"</strong>.
+      </p>
+      <div class="vcreate-live-strip">
+        <span class="mic-dot live"></span>
+        <span id="vcreate-live-status">Listening for task name...</span>
+      </div>
+      <div class="vcreate-preview-note">
+        Your spoken flowchart appears in <strong>Speak to Create</strong> at the bottom-right. Say <strong>"Approve"</strong> to build or <strong>"Deny"</strong> to clear.
+      </div>
+    </div>
+  </div>
+
   <!-- HANDS-FREE MIC PRIVACY DISCLAIMER POP-UP -->
   <div id="mic-disclaimer-modal" class="modal-backdrop hidden">
     <div class="wizard-card mic-privacy-box">
@@ -58,7 +79,7 @@
       </div>
       <h2>Control Everything Hands-Free</h2>
       <p class="wizard-sub">
-        Say <strong>"Everything done"</strong>, <strong>"Done wale dikhao"</strong>, <strong>"Timer chalao"</strong>, or <strong>"Share and download"</strong> without touching your mouse.
+        Say <strong>"Create task banana"</strong>, <strong>"Create task workout inside group 1"</strong>, then say <strong>"Approve"</strong> or <strong>"Deny"</strong> without touching your mouse.
       </p>
       <div class="privacy-notice-card">
         <div class="privacy-title">&#128274; Session-Only Privacy</div>
@@ -79,23 +100,23 @@
         <button id="tut-close-btn" class="icon-close-btn" title="Close">&times;</button>
       </div>
       <h2>Master Your Canvas in 15 Seconds</h2>
-      <p class="wizard-sub">Click the red <b>Studio Controls &#9662;</b> button at the top-center anytime to show or hide all tools:</p>
+      <p class="wizard-sub">Say <b>"Show controls"</b> / <b>"Hide controls"</b> or click the top-center pill anytime:</p>
       <div class="tut-steps-list">
         <div class="tut-step-row">
           <span class="tut-num" style="background:#f2cd5a; color:#0b0b0e;">1</span>
-          <div><strong>+ Task &amp; + Add Link:</strong> Spawn task boxes or clickable resource nodes. On a Link node, click <b>&#9662;</b> to paste any URL (like a YouTube tutorial), then close <b>&#9662;</b> to activate the clickable link.</div>
+          <div><strong>Speak to Create + Approve / Deny:</strong> Say <i>"Create task"</i> or <i>"Create task banana and workout"</i>. A flowchart preview opens in <b>Speak to Create</b>—say <i>"Approve"</i> to spawn it or <i>"Deny"</i> to clear and re-speak.</div>
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#4ade80; color:#0b0b0e;">2</span>
-          <div><strong>English + Hinglish Voice Control:</strong> Toggle <b>Mic ON</b> and open <b>Voice Words &amp; Usage &#9652;</b> to see every phrase (<i>"Done wale dikhao"</i>, <i>"Timer chalao"</i>, <i>"Turn off mic"</i>, <i>"Share and download"</i>).</div>
+          <div><strong>Groups &amp; Group Creation:</strong> Say <i>"Add group"</i>, <i>"Create task maths inside group 1"</i>, <i>"Add task 1, 2, 3 to group 2"</i>, or <i>"Connect group 1 to group 2"</i>.</div>
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#ee6e78; color:#fff;">3</span>
-          <div><strong>Smart Trashcan in Sidebar:</strong> Click the mini <b>&#128465;</b> beside any node in the left Sequence list to remove it and auto-connect the chain to the very next node.</div>
+          <div><strong>+ Add Link &amp; Smart Trashcan:</strong> Click <b>&#9662;</b> on a Link node to paste URLs, or click <b>&#128465;</b> in the sidebar to delete and auto-bridge to the next node.</div>
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#00e5ff; color:#0b0b0e;">4</span>
-          <div><strong>Batch List (Add On / Rewrite):</strong> Say <i>"Add on batch list"</i> or <i>"Rewrite batch list"</i> to append or replace tasks in seconds.</div>
+          <div><strong>Voice UI Shortcuts:</strong> Say <i>"Done wale dikhao"</i>, <i>"To-do dikhao"</i>, <i>"Timer chalao"</i>, <i>"Share and download"</i>, and <i>"Close share"</i>.</div>
         </div>
       </div>
       <div class="wizard-footer">
@@ -112,7 +133,7 @@
         <button id="wizard-close-btn" class="icon-close-btn" title="Close">&times;</button>
       </div>
       <div id="wizard-step-1">
-        <h2>Brain-Dump Your Tasks</h2>
+        <h2>Brain-Dump Your Task List</h2>
         <p class="wizard-sub">Write your task list separated by commas and choose a design style.<br><span class="wizard-bracket">(You can also customize later)</span></p>
         <label class="field-label" for="wizard-task-input">Task Sequence (comma-separated)</label>
         <textarea id="wizard-task-input" rows="2" placeholder="e.g. buy oranges, boil milk, cook chicken, do workout, sleep"></textarea>
@@ -124,7 +145,7 @@
       </div>
       <div id="wizard-step-2" class="hidden">
         <h2>Sequence Blueprint Ready</h2>
-        <p class="wizard-sub" id="wizard-summary-text">You have scheduled 5 tasks in exact order.</p>
+        <p class="wizard-sub" id="wizard-summary-text">You have scheduled 5 task nodes in exact order.</p>
         <div class="blueprint-preview-box" id="blueprint-preview-box"></div>
         <div class="wizard-footer dual">
           <button id="wizard-back-btn" class="wizard-ghost-btn">&larr; Edit List</button>
@@ -159,12 +180,12 @@
       <div class="guide-pill" id="guide-pill">
         <span class="guide-step-chip" id="guide-chip">STEP 1/5</span>
         <button id="guide-prev" title="Previous Tip">&lsaquo;</button>
-        <span id="guide-text">Click <b>+ Task</b> or <b>+ Add Link</b> to spawn nodes.</span>
+        <span id="guide-text">Say <i>"Create task banana"</i> then <i>"Approve"</i> or <i>"Deny"</i>.</span>
         <button id="guide-next" title="Next Tip">&rsaquo;</button>
         <button id="open-tut-btn" class="tut-help-btn" title="Open Full Tutorial Pop-up">?</button>
       </div>
       <div class="action-pill">
-        <button class="pill-btn" id="anim-toggle-btn" title="Walk through tasks in sequence">
+        <button class="pill-btn" id="anim-toggle-btn" title="Walk through task sequence">
           <span id="anim-icon">&#9654;</span> <span id="anim-label">Animate</span>
         </button>
         <div class="split-dropdown-wrap">
@@ -179,24 +200,37 @@
           </div>
         </div>
         <button class="pill-btn share-trigger-btn" id="open-share-btn" title="Generate 9:16 Shareable Story Image">&#8599; Share</button>
-        <button class="pill-btn" id="open-wizard-btn" title="Quick Generate Tasks & Themes">&#9889; Quick Setup</button>
+        <button class="pill-btn" id="open-wizard-btn" title="Quick Generate Task Sequence & Themes">&#9889; Quick Setup</button>
       </div>
     </header>
 
     <aside id="left-panel">
       <div class="brand-header">
         <span>VISUAL MASTER</span>
-        <span class="version-tag">v11.0</span>
+        <span class="version-tag">v16.0</span>
       </div>
       <div class="tool-row">
-        <button class="tool-btn primary-tool" id="add-node-btn" title="Create New Task">+ Task</button>
+        <button class="tool-btn primary-tool" id="add-node-btn" title="Add Task">+ Task</button>
         <button class="tool-btn" id="hand-tool-btn" title="Hold & Drag Canvas">&#9995; Hand</button>
       </div>
-      <button class="tool-btn link-tool-btn" id="add-link-btn" title="Add Clickable Link Node (e.g. YouTube Tutorial)">
-        &#128279; + Add Link
-      </button>
+      <div class="tool-row">
+        <button class="tool-btn link-tool-btn" id="add-link-btn" style="flex:1;" title="Add Clickable Link Node">&#128279; + Link</button>
+        <button class="tool-btn group-drop-btn" id="group-dropdown-toggle" style="flex:1;" title="Create & Manage Groups">&#128193; Groups &#9662;</button>
+      </div>
+
+      <!-- GROUP MANAGER DROPDOWN DRAWER -->
+      <div id="group-manager-box" class="group-manager-box hidden">
+        <div class="grp-mgr-top">
+          <select id="group-select" class="grp-select" title="Active Group"></select>
+          <button id="create-group-btn" class="grp-new-btn" title="Create New Group">+ Group</button>
+        </div>
+        <input type="text" id="group-tasks-input" class="grp-tasks-input" placeholder="e.g. do maths, do English, do science" />
+        <button id="group-add-tasks-btn" class="grp-apply-btn">Add to Group &rarr;</button>
+        <div class="grp-hint">Yellow dotted enclosure wraps each group.</div>
+      </div>
+
       <div class="panel-section">
-        <div class="section-label">12 Studio Palettes</div>
+        <div class="section-label">12 Studio Palettes (1–12)</div>
         <div class="palette-grid" id="palette-grid"></div>
         <div class="color-wheel-row">
           <span>Color Wheel</span>
@@ -204,7 +238,7 @@
         </div>
       </div>
       <div class="panel-section list-section">
-        <div class="section-label">Sequence (Drag # &bull; &#128465; Bridge)</div>
+        <div class="section-label">Sequence (Groups &bull; &#128465; Bridge)</div>
         <div id="node-list"></div>
       </div>
     </aside>
@@ -213,28 +247,33 @@
     <div id="voice-widget">
       <div id="voice-vocab-drawer" class="voice-vocab-drawer hidden">
         <div class="vocab-header">
-          <span>&#128483;&#65039; VOICE COMMAND GUIDE (EN + HINGLISH)</span>
+          <span>&#128483;&#65039; COMPLETE VOICE COMMAND GUIDE</span>
           <button id="vocab-close-btn" class="vocab-close-btn">&times;</button>
         </div>
         <div class="vocab-scroll-list">
-          <div class="vocab-cat">MIC &amp; PROGRESS BAR</div>
-          <div class="vocab-row"><span class="v-phrase">"Turn off mic"</span><span class="v-use">Turns mic off (manual toggle to re-enable)</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Show progress bar"</span><span class="v-use">Expands progress bar</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Done wale dikhao" / "Show all done"</span><span class="v-use">Shows only completed tasks</span></div>
-          <div class="vocab-row"><span class="v-phrase">"To-do dikhao" / "Jo nahi hue wo dikhao"</span><span class="v-use">Shows only remaining tasks</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Progression bar band karo"</span><span class="v-use">Closes progress bar</span></div>
+          <div class="vocab-cat">SPEAK TO CREATE (FLOWCHART STAGING)</div>
+          <div class="vocab-row"><span class="v-phrase">"Create task"</span><span class="v-use">Opens center pop-up &amp; Speak to Create</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Create task banana and workout"</span><span class="v-use">Stages task flowchart for approval</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Create task maths inside group 1"</span><span class="v-use">Stages task inside target group</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Approve" / "Deny"</span><span class="v-use">Creates staged flowchart or cancels</span></div>
 
-          <div class="vocab-cat">TIMER, BATCH &amp; SHARE</div>
-          <div class="vocab-row"><span class="v-phrase">"Timer chalao" / "Start timer"</span><span class="v-use">Starts Pomodoro timer</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Add on batch list"</span><span class="v-use">Opens Batch List in Add-On mode</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Rewrite batch list"</span><span class="v-use">Opens Batch List in Rewrite mode</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Share" / "Share and download"</span><span class="v-use">Opens 9:16 card &amp; downloads PNG</span></div>
+          <div class="vocab-cat">GROUPS &amp; YELLOW ENCLOSURES</div>
+          <div class="vocab-row"><span class="v-phrase">"Add group" / "Add group 2"</span><span class="v-use">Creates a new group</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Add task 1, 2, 3, 4 to group 1"</span><span class="v-use">Moves existing task into group</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Connect group 1 to group 2"</span><span class="v-use">Links groups with double line</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Rename group 3 to Study"</span><span class="v-use">Renames group or task</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Zoom in on group 1" / "Zoom out"</span><span class="v-use">Focuses camera on group &amp; restores</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Don't show groups" / "Show groups"</span><span class="v-use">Hides/shows yellow group boxes</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Delete group 1" / "Delete group 1 with task"</span><span class="v-use">Deletes group only or with task</span></div>
 
-          <div class="vocab-cat">TASK COMPLETION &amp; PAIRING</div>
-          <div class="vocab-row"><span class="v-phrase">"Everything done" / "Nothing done"</span><span class="v-use">Checks or unchecks all tasks</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Maths and bread done"</span><span class="v-use">Checks multiple tasks together</span></div>
-          <div class="vocab-row"><span class="v-phrase">"1, 3, 5 done" / "1 to 4 done"</span><span class="v-use">Checks lists or ranges</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Everything except sleep done"</span><span class="v-use">Checks all except named task</span></div>
+          <div class="vocab-cat">CONTROLS, COLORS &amp; ACTIONS</div>
+          <div class="vocab-row"><span class="v-phrase">"Hide controls" / "Show controls"</span><span class="v-use">Hides or shows all UI panels</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Switch to color 1..12" / "Switch to Jarvis"</span><span class="v-use">Changes canvas theme palette</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Delete 1" / "Delete task 5"</span><span class="v-use">Deletes node &amp; auto-bridges</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Connect 1, 4, and 6" / "Disconnect all"</span><span class="v-use">Wires or clears node lines</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Done wale dikhao" / "To-do dikhao"</span><span class="v-use">Filters Done or To-Do list</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Timer chalao" / "Share and download"</span><span class="v-use">Starts Pomodoro or exports PNG</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Everything done" / "Maths and bread done"</span><span class="v-use">Completes all or paired item</span></div>
         </div>
       </div>
 
@@ -252,10 +291,10 @@
       <div id="mic-transcript-pill" class="mic-transcript-pill hidden"></div>
     </div>
 
-    <!-- TOP RIGHT GREEN PROGRESS WIDGET WITH FILTER TABS -->
+    <!-- TOP RIGHT GREEN PROGRESS WIDGET -->
     <div id="progress-widget" class="collapsed">
       <div id="wave-sheen"></div>
-      <div class="progress-header" id="progress-toggle" title="Click to inspect tasks & wave progress">
+      <div class="progress-header" id="progress-toggle" title="Click to inspect progress & wave">
         <svg class="pie-svg" viewBox="0 0 44 44">
           <circle class="pie-bg" cx="22" cy="22" r="18"></circle>
           <circle class="pie-fill" id="pie-circle" cx="22" cy="22" r="18" stroke-dasharray="113.1" stroke-dashoffset="113.1"></circle>
@@ -278,19 +317,32 @@
       </div>
     </div>
 
-    <!-- BOTTOM RIGHT BATCH LIST DROPDOWN -->
-    <div id="batch-widget" class="collapsed">
-      <div class="batch-header" id="batch-toggle" title="Add On to existing chain or Rewrite canvas nodes">
-        <span>&#9889; Batch List</span>
-        <span class="batch-chevron" id="batch-chevron">&#9652;</span>
-      </div>
-      <div class="batch-body" id="batch-body">
-        <div class="batch-mode-tabs">
-          <button class="batch-tab active" data-mode="addon">+ Add On</button>
-          <button class="batch-tab" data-mode="rewrite">&#8635; Rewrite</button>
+    <!-- BOTTOM RIGHT: SPEAK TO CREATE FLOWCHART STAGING DRAWER -->
+    <div id="speak-create-widget" class="collapsed">
+      <div class="speak-create-header" id="speak-create-toggle" title="Open or close Speak to Create staging studio">
+        <div style="display:flex; align-items:center; gap:7px;">
+          <span class="sc-dot"></span>
+          <span>SPEAK TO CREATE</span>
         </div>
-        <textarea id="batch-textarea" rows="3" placeholder="e.g. test physics, fix lighting, publish"></textarea>
-        <button id="batch-apply-btn" class="batch-apply-btn">Append to Last Node &rarr;</button>
+        <span class="sc-chevron" id="speak-create-chevron">&#9652;</span>
+      </div>
+
+      <div class="speak-create-body" id="speak-create-body">
+        <div class="sc-transcript-box">
+          <span class="sc-label">LIVE VOICE / TEXT INPUT</span>
+          <input type="text" id="sc-manual-input" class="sc-manual-input" placeholder='Say "Create task banana" or type comma list...' />
+        </div>
+
+        <div class="sc-target-tag" id="sc-target-tag">Target: Unassigned Sequence</div>
+
+        <div class="sc-flowchart-box" id="sc-flowchart-box">
+          <div class="sc-empty-state">Speak a task command or type above to preview your flowchart...</div>
+        </div>
+
+        <div class="sc-decision-row">
+          <button id="sc-deny-btn" class="sc-btn deny" title="Cancel & re-speak (or say 'Deny')">&times; Deny</button>
+          <button id="sc-approve-btn" class="sc-btn approve" title="Create flowchart on canvas (or say 'Approve')">&#10003; Approve</button>
+        </div>
       </div>
     </div>
 

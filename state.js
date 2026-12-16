@@ -14,13 +14,19 @@ export const STUDIO_PALETTES = [
 ];
 
 export const state = {
+  groups: [],
+  groupLinks: [],
+  showGroupVisuals: true,
+  nextGroupId: 1,
+  selectedGroupId: null,
   nodes: [
-    { id: 1, title: 'Add text on your own', x: 340, y: 170, color: '#2563eb', done: false },
-    { id: 2, title: 'Add text on your own', x: 630, y: 260, color: '#7c3aed', done: false }
+    { id: 1, groupId: null, title: 'Add text on your own', x: 340, y: 170, color: '#2563eb', done: false },
+    { id: 2, groupId: null, title: 'Add text on your own', x: 630, y: 260, color: '#7c3aed', done: false }
   ],
   connections: [{ from: 1, to: 2 }],
   nextId: 3,
   view: { scale: 1, panX: 0, panY: 0, handMode: false },
+  savedViewBeforeZoom: null,
   bgColor: '#61a6f1',
   themeName: 'Sky Studio',
   activeTopology: 'grid',

@@ -59,9 +59,7 @@ export function initCanvas(onStateChange) {
 }
 
 export function applyTransform(smooth = false) {
-  if (smooth) {
-    world.classList.remove('no-transition');
-  }
+  if (smooth) world.classList.remove('no-transition');
   const { panX, panY, scale } = state.view;
   world.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
   viewport.style.backgroundPosition = `${panX}px ${panY}px`;
@@ -73,7 +71,7 @@ export function focusOnNode(nodeId) {
   if (!node) return;
 
   state.focusedNodeId = nodeId;
-  const targetScale = 1.25;
+  const targetScale = 1.2;
   state.view.scale = targetScale;
   state.view.panX = window.innerWidth / 2 - (node.x + 95) * targetScale;
   state.view.panY = window.innerHeight / 2 - (node.y + 40) * targetScale;
@@ -89,27 +87,84 @@ export function focusOnNode(nodeId) {
   }, 1800);
 }
 
-export function reorderNodesLayout() {
-  const cols = Math.max(2, Math.ceil(Math.sqrt(state.nodes.length)));
-  const startX = 290;
-  const startY = 120;
-  const gapX = 260;
-  const gapY = 145;
+// --- MULTI-TOPOLOGY REORDER ENGINE ---
+export function reorderNodesLayout(topology = state.activeTopology) {
+  state.activeTopology = topology;
+  const n = state.nodes.length;
+  if (n === 0) return;
 
-  state.nodes.forEach((node, idx) => {
-    const row = Math.floor(idx / cols);
-    const col = idx % cols;
-    // Serpentine (snake) flow so sequential connections read left-to-right then right-to-left
-    const effectiveCol = row % 2 === 0 ? col : cols - 1 - col;
-    node.x = startX + effectiveCol * gapX;
-    node.y = startY + row * gapY;
-  });
+  const centerX = Math.max(640, window.innerWidth / 2);
+  const centerY = Math.max(380, window.innerHeight / 2);
+
+  if (topology === 'circle') {
+    const radius = Math.max(175, n * 34);
+    state.nodes.forEach((node, idx) => {
+      const angle = (idx / n) * Math.PI * 2 - Math.PI / 2;
+      node.x = Math.round(centerX + radius * Math.cos(angle) - 95);
+      node.y = Math.round(centerY + radius * Math.sin(angle) - 40);
+    });
+  } else if (topology === 'rectangle') {
+    const width = Math.max(480, n * 65);
+    const height = Math.max(300, n * 42);
+    const perimeter = 2 * (width + height);
+    state.nodes.forEach((node, idx) => {
+      const dist = (idx / n) * perimeter;
+      let px = 0, py = 0;
+      if (dist < width) {
+        px = dist;
+        py = 0;
+      } else if (dist < width + height) {
+        px = width;
+        py = dist - width;
+      } else if (dist < 2 * width + height) {
+        px = width - (dist - (width + height));
+        py = height;
+      } else {
+        px = 0;
+        py = height - (dist - (2 * width + height));
+      }
+      node.x = Math.round(centerX - width / 2 + px - 95);
+      node.y = Math.round(centerY - height / 2 + py - 40);
+    });
+  } else if (topology === 'triangle') {
+    // Classic 3-vertex triangle perimeter OR pyramid rows
+    let idx = 0;
+    let row = 0;
+    const gapX = 230;
+    const gapY = 125;
+    while (idx < n) {
+      const itemsInRow = row + 1;
+      const rowWidth = (itemsInRow - 1) * gapX;
+      for (let c = 0; c < itemsInRow && idx < n; c++) {
+        state.nodes[idx].x = Math.round(centerX - rowWidth / 2 + c * gapX - 95);
+        state.nodes[idx].y = Math.round(130 + row * gapY);
+        idx++;
+      }
+      row++;
+    }
+  } else {
+    // Default Serpentine Grid
+    const cols = Math.max(2, Math.ceil(Math.sqrt(n)));
+    const startX = 290;
+    const startY = 120;
+    const gapX = 250;
+    const gapY = 140;
+
+    state.nodes.forEach((node, idx) => {
+      const row = Math.floor(idx / cols);
+      const col = idx % cols;
+      const effectiveCol = row % 2 === 0 ? col : cols - 1 - col;
+      node.x = startX + effectiveCol * gapX;
+      node.y = startY + row * gapY;
+    });
+  }
 
   state.view.scale = 1;
   state.view.panX = 0;
   state.view.panY = 0;
   applyTransform(true);
   renderCanvas();
+  setTimeout(renderConnections, 420); // Redraw lines after smooth CSS position transition
 }
 
 export function renderCanvas() {
@@ -155,6 +210,7 @@ export function renderCanvas() {
       ) return;
       e.stopPropagation();
       world.classList.add('no-transition');
+      el.classList.add('dragging');
       draggingNode = true;
       offsetX = (e.clientX - state.view.panX) / state.view.scale - node.x;
       offsetY = (e.clientY - state.view.panY) / state.view.scale - node.y;
@@ -170,7 +226,10 @@ export function renderCanvas() {
     });
 
     window.addEventListener('mouseup', () => {
-      draggingNode = false;
+      if (draggingNode) {
+        draggingNode = false;
+        el.classList.remove('dragging');
+      }
     });
 
     const titleEl = el.querySelector('.node-title');
@@ -257,7 +316,7 @@ export function renderSidebarList() {
 
 export function renderConnections() {
   svgLayer.innerHTML = '';
-  const defaultLineColor = getContrastIsDark(state.bgColor) ? '#ffffff' : '#18181b';
+  const defaultLineColor = getContrastIsDark(state.bgColor) ? '#00e5ff' : '#0b0b0e';
 
   state.connections.forEach(conn => {
     const fromEl = document.querySelector(`.task-node[data-id="${conn.from}"]`);
@@ -273,11 +332,10 @@ export function renderConnections() {
     const y2 = toNode.y + toEl.offsetHeight / 2 + 5000;
 
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    const dx = Math.abs(x2 - x1) * 0.4;
+    const dx = Math.abs(x2 - x1) * 0.35;
     path.setAttribute('d', `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`);
     path.setAttribute('fill', 'none');
 
-    // Highlight active connection line during sequence animation
     const isActiveEdge = state.activeBlinkNodeId === conn.from || state.activeBlinkNodeId === conn.to;
     if (isActiveEdge) {
       const targetNode = state.nodes.find(n => n.id === state.activeBlinkNodeId);
@@ -286,8 +344,8 @@ export function renderConnections() {
       path.setAttribute('stroke-opacity', '0.95');
     } else {
       path.setAttribute('stroke', defaultLineColor);
-      path.setAttribute('stroke-width', '2.2');
-      path.setAttribute('stroke-opacity', '0.55');
+      path.setAttribute('stroke-width', '2.3');
+      path.setAttribute('stroke-opacity', '0.65');
     }
 
     svgLayer.appendChild(path);

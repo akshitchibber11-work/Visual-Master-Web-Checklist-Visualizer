@@ -3,11 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Visual Master — Node & Task Studio</title>
+  <title>Visual Master — ADHD-Friendly Visual Node & Focus Studio</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- Subtle Micro-Grain Texture -->
   <svg style="display:none;">
     <filter id="grain-filter">
       <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" />
@@ -16,121 +15,200 @@
   </svg>
   <div class="texture-overlay"></div>
 
-  <!-- INTERACTIVE FLOATING-NODE HERO SECTION -->
   <section id="hero-overlay">
     <div class="hero-grid-bg"></div>
-
-    <!-- Floating Interactive Nodes -->
-    <div class="floating-nodes-layer" id="floating-nodes-layer">
-      <div class="float-node" data-color="#f2cd5a" style="top: 11%; left: 7%; --delay: 0s;">
-        <div class="float-node-top">
-          <span class="float-badge" style="background:#f2cd5a; color:#0b0b0e;">#01</span>
-          <span class="click-me-tag">✨ Click me!</span>
+    <div class="hero-scroll-wrap">
+      <div class="hero-center">
+        <div class="hero-kicker">
+          <span class="dot" style="background:#f2cd5a;"></span>
+          <span class="dot" style="background:#00e5ff;"></span>
+          <span class="dot" style="background:#ff6b9d;"></span>
+          <span class="dot" style="background:#16a34a;"></span>
+          <span>VISUAL WORKSPACE • ZERO BLOAT • UNDER 35 KB</span>
         </div>
-        <div class="float-title">Why Visual Master?</div>
-        <div class="float-body">Turn messy, overwhelming to-do lists into an interactive visual map you can actually see and finish.</div>
-      </div>
-
-      <div class="float-node" data-color="#ee6e78" style="top: 13%; right: 7%; --delay: 0.7s;">
-        <div class="float-node-top">
-          <span class="float-badge" style="background:#ee6e78; color:#ffffff;">#02</span>
-          <span class="click-me-tag">👆 Click me!</span>
+        <h1 class="hero-title">STOP STARING AT<br><span class="hero-title-accent">DEAD TO-DO LISTS.</span></h1>
+        <p class="hero-desc">
+          Brain-dump messy tasks in 5 seconds, watch them snap into an interactive visual roadmap, lock in with Pomodoro focus sprints, and flex your 9:16 proof-of-work story.
+        </p>
+        <div class="hero-cta-row">
+          <button id="start-btn" class="hero-start-btn">Start Building Map &rarr;</button>
+          <button id="quick-blank-btn" class="hero-secondary-btn">Open Blank Canvas</button>
         </div>
-        <div class="float-title">Built for Developers</div>
-        <div class="float-body">Map game loops, wireframes, mechanics, and sprints in sequence—then hit Animate to spot pending bottlenecks in red.</div>
       </div>
 
-      <div class="float-node" data-color="#f09bff" style="bottom: 14%; left: 8%; --delay: 1.3s;">
-        <div class="float-node-top">
-          <span class="float-badge" style="background:#f09bff; color:#0b0b0e;">#03</span>
-          <span class="click-me-tag">⚡ Click me!</span>
+      <div class="hero-nodes-grid" id="hero-nodes-grid">
+        <div class="hero-node-card" style="--node-accent:#f2cd5a;">
+          <div class="h-node-top">
+            <span class="h-node-num" style="background:#f2cd5a; color:#0b0b0e;">#01</span>
+            <span class="h-node-tag">ADHD &amp; OVERTHINKERS</span>
+          </div>
+          <h3>5-Second Comma Brain-Dump</h3>
+          <p>Type everything in your head separated by commas. Our engine auto-builds, numbers, and wires your entire action plan instantly.</p>
         </div>
-        <div class="float-title">Made for Students</div>
-        <div class="float-body">Break exam chapters, assignments, and projects into bite-sized nodes and watch your green progress ring fill up.</div>
-      </div>
 
-      <div class="float-node" data-color="#fdb256" style="bottom: 13%; right: 8%; --delay: 1.9s;">
-        <div class="float-node-top">
-          <span class="float-badge" style="background:#fdb256; color:#0b0b0e;">#04</span>
-          <span class="click-me-tag">🎨 Click me!</span>
+        <div class="hero-node-card" style="--node-accent:#61a6f1;">
+          <div class="h-node-top">
+            <span class="h-node-num" style="background:#61a6f1; color:#0b0b0e;">#02</span>
+            <span class="h-node-tag">DEVS &amp; GAME CREATORS</span>
+          </div>
+          <h3>Map Mechanics &amp; Sprints</h3>
+          <p>Visualize wireframes, game loops, APIs, and bug fixes as connected nodes so you always know what blocks what.</p>
         </div>
-        <div class="float-title">Zero-Bloat &amp; Tactile</div>
-        <div class="float-body">Runs under 30 KB with instant drag-to-connect linking, auto-reorder, and custom vibrant themes.</div>
-      </div>
-    </div>
 
-    <!-- Center Hero Title & CTA -->
-    <div class="hero-center">
-      <div class="hero-kicker">
-        <span class="dot" style="background:#f2cd5a;"></span>
-        <span class="dot" style="background:#ee6e78;"></span>
-        <span class="dot" style="background:#61a6f1;"></span>
-        <span class="dot" style="background:#f09bff;"></span>
-        <span>NODE-BASED VISUAL CHECKLIST</span>
-      </div>
+        <div class="hero-node-card" style="--node-accent:#f09bff;">
+          <div class="h-node-top">
+            <span class="h-node-num" style="background:#f09bff; color:#0b0b0e;">#03</span>
+            <span class="h-node-tag">STUDENTS &amp; EXAM PREP</span>
+          </div>
+          <h3>Turn Syllabi Into Visual Paths</h3>
+          <p>Break 12 heavy chapters into bite-sized nodes, reorder them into pyramids or rings, and watch your completion ring turn green.</p>
+        </div>
 
-      <h1 class="hero-title">VISUAL<br><span class="hero-title-accent">MASTER</span></h1>
-      <p class="hero-desc">
-        Click the floating nodes around the screen to explore how it works, or jump straight into your blank canvas.
-      </p>
+        <div class="hero-node-card" style="--node-accent:#16a34a;">
+          <div class="h-node-top">
+            <span class="h-node-num" style="background:#16a34a; color:#ffffff;">#04</span>
+            <span class="h-node-tag">LIVE SEQUENCE PULSE</span>
+          </div>
+          <h3>Spot Bottlenecks in Red</h3>
+          <p>Hit <b>Animate</b> to watch a live signal travel through your workflow—blinking green on finished nodes and red on unfinished work.</p>
+        </div>
 
-      <div class="hero-cta-row">
-        <button id="start-btn" class="hero-start-btn">Start Now &rarr;</button>
+        <div class="hero-node-card" style="--node-accent:#fdb256;">
+          <div class="h-node-top">
+            <span class="h-node-num" style="background:#fdb256; color:#0b0b0e;">#05</span>
+            <span class="h-node-tag">4 TOPOLOGY ENGINES</span>
+          </div>
+          <h3>Untangle Chaos in One Click</h3>
+          <p>Jumbled your nodes while brainstorming? Snap them cleanly into a Serpentine Grid, Circular Ring, Rectangle, or Pyramid.</p>
+        </div>
+
+        <div class="hero-node-card" style="--node-accent:#00e5ff;">
+          <div class="h-node-top">
+            <span class="h-node-num" style="background:#00e5ff; color:#0b0b0e;">#06</span>
+            <span class="h-node-tag">BUILT-IN POMODORO</span>
+          </div>
+          <h3>25m &amp; 50m Deep Focus Timer</h3>
+          <p>No tab-switching to external timers. Run distraction-free focus blocks right beside your nodes and log every focused minute.</p>
+        </div>
+
+        <div class="hero-node-card" style="--node-accent:#ee6e78;">
+          <div class="h-node-top">
+            <span class="h-node-num" style="background:#ee6e78; color:#ffffff;">#07</span>
+            <span class="h-node-tag">12 STUDIO PALETTES</span>
+          </div>
+          <h3>Match Your Mood &amp; Vibe</h3>
+          <p>Switch between Jarvis HUD, Sakura Bloom, Monochromatic, Cyberpunk, Matcha, and custom color-wheel themes anytime.</p>
+        </div>
+
+        <div class="hero-node-card" style="--node-accent:#4ade80;">
+          <div class="h-node-top">
+            <span class="h-node-num" style="background:#4ade80; color:#0b0b0e;">#08</span>
+            <span class="h-node-tag">9:16 STORY EXPORT</span>
+          </div>
+          <h3>Share Proof of Work With Friends</h3>
+          <p>Export a crisp 9:16 Instagram &amp; WhatsApp story card listing your finished tasks, pending goals, and hours focused.</p>
+        </div>
       </div>
-      <div class="hero-hint" id="hero-discovery-count">0 / 4 nodes explored</div>
     </div>
   </section>
 
-  <!-- TOP INTERACTIVE TUTORIAL BAR + PLAYBACK & REORDER -->
+  <div id="wizard-modal" class="modal-backdrop hidden">
+    <div class="wizard-card">
+      <div class="wizard-top-bar">
+        <span class="wizard-badge">⚡ QUICK WORKSPACE GENERATOR</span>
+        <button id="wizard-close-btn" class="icon-close-btn" title="Close">&times;</button>
+      </div>
+      <div id="wizard-step-1">
+        <h2>Brain-Dump Your Tasks</h2>
+        <p class="wizard-sub">Write your task list separated by commas and choose a design style.<br><span class="wizard-bracket">(You can also customize later)</span></p>
+        <label class="field-label" for="wizard-task-input">Task Sequence (comma-separated)</label>
+        <textarea id="wizard-task-input" rows="2" placeholder="e.g. buy oranges, boil milk, cook chicken, do workout, sleep"></textarea>
+        <label class="field-label" style="margin-top:14px;">Choose From 12 Design Palettes</label>
+        <div class="style-cards-grid" id="wizard-style-grid"></div>
+        <div class="wizard-footer">
+          <button id="wizard-next-btn" class="wizard-primary-btn">Proceed &rarr;</button>
+        </div>
+      </div>
+      <div id="wizard-step-2" class="hidden">
+        <h2>Sequence Blueprint Ready</h2>
+        <p class="wizard-sub" id="wizard-summary-text">You have scheduled 5 tasks in exact order.</p>
+        <div class="blueprint-preview-box" id="blueprint-preview-box"></div>
+        <div class="wizard-footer dual">
+          <button id="wizard-back-btn" class="wizard-ghost-btn">&larr; Edit List</button>
+          <button id="wizard-launch-btn" class="wizard-primary-btn">Enter Canvas &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="share-modal" class="modal-backdrop hidden">
+    <div class="wizard-card share-card-box">
+      <div class="wizard-top-bar">
+        <span class="wizard-badge">📱 9:16 STORY SNAPSHOT</span>
+        <button id="share-close-btn" class="icon-close-btn" title="Close">&times;</button>
+      </div>
+      <h2>Share Your Progress</h2>
+      <p class="wizard-sub">Formatted in 9:16 vertical ratio for Instagram Stories &amp; WhatsApp Status.</p>
+      <div class="share-canvas-wrap">
+        <canvas id="share-preview-canvas" width="540" height="960"></canvas>
+      </div>
+      <div class="wizard-footer dual">
+        <button id="share-copy-btn" class="wizard-ghost-btn">Copy Stats Text</button>
+        <button id="share-download-btn" class="wizard-primary-btn">Download 9:16 PNG &darr;</button>
+      </div>
+    </div>
+  </div>
+
   <header id="top-bar">
     <div class="guide-pill" id="guide-pill">
       <span class="guide-step-chip" id="guide-chip">STEP 1/4</span>
       <button id="guide-prev" title="Previous Tip">&lsaquo;</button>
-      <span id="guide-text">Click <b>+ Task</b> on the left to spawn a new node.</span>
+      <span id="guide-text">Click <b>+ Task</b> or <b>Quick Setup</b> to spawn nodes.</span>
       <button id="guide-next" title="Next Tip">&rsaquo;</button>
     </div>
-
     <div class="action-pill">
       <button class="pill-btn" id="anim-toggle-btn" title="Walk through tasks in sequence">
         <span id="anim-icon">&#9654;</span> <span id="anim-label">Animate</span>
       </button>
-      <button class="pill-btn" id="reorder-btn" title="Auto-arrange jumbled nodes cleanly">
-        &#8644; Reorder
-      </button>
-      <button class="pill-btn" id="reopen-hero-btn" title="Back to Hero Overview">
-        &#10024; Intro
-      </button>
+      <div class="split-dropdown-wrap">
+        <button class="pill-btn split-main" id="reorder-btn" title="Reorder using active layout">&#8644; Reorder</button>
+        <button class="pill-btn split-arrow" id="reorder-menu-toggle" title="Choose Topology Shape">&#9662;</button>
+        <div class="topology-menu hidden" id="topology-menu">
+          <div class="topo-header">TOPOLOGY LAYOUT</div>
+          <button class="topo-item active" data-topo="grid">&#9638; Serpentine Grid (Default)</button>
+          <button class="topo-item" data-topo="circle">&#9711; Circular Ring</button>
+          <button class="topo-item" data-topo="rectangle">&#9645; Rectangle Perimeter</button>
+          <button class="topo-item" data-topo="triangle">&#9651; Triangle Pyramid</button>
+        </div>
+      </div>
+      <button class="pill-btn share-trigger-btn" id="open-share-btn" title="Generate 9:16 Shareable Story Image">&#8599; Share</button>
+      <button class="pill-btn" id="open-wizard-btn" title="Quick Generate Tasks & Themes">&#9889; Quick Setup</button>
     </div>
   </header>
 
-  <!-- LEFT PANEL -->
   <aside id="left-panel">
     <div class="brand-header">
       <span>VISUAL MASTER</span>
-      <span class="version-tag">v3.0</span>
+      <span class="version-tag">v5.0</span>
     </div>
-
     <div class="tool-row">
       <button class="tool-btn primary-tool" id="add-node-btn" title="Create New Task">+ Task</button>
       <button class="tool-btn" id="hand-tool-btn" title="Hold & Drag Canvas">&#9995; Hand</button>
     </div>
-
     <div class="panel-section">
-      <div class="section-label">Vibrant &amp; Dark Palettes</div>
+      <div class="section-label">12 Studio Palettes</div>
       <div class="palette-grid" id="palette-grid"></div>
       <div class="color-wheel-row">
         <span>Color Wheel</span>
         <input type="color" id="bg-color-wheel" value="#61a6f1" title="Pick Any Canvas Color" />
       </div>
     </div>
-
     <div class="panel-section list-section">
       <div class="section-label">Sequence (Drag # onto # to link)</div>
       <div id="node-list"></div>
     </div>
   </aside>
 
-  <!-- TOP RIGHT EXPANDABLE GREEN PROGRESS WIDGET -->
   <div id="progress-widget" class="collapsed">
     <div id="wave-sheen"></div>
     <div class="progress-header" id="progress-toggle" title="Click to inspect tasks & wave progress">
@@ -146,22 +224,34 @@
         <div class="progress-sub" id="progress-count">0 / 2 Completed</div>
       </div>
     </div>
-
     <div class="progress-drawer" id="progress-drawer">
       <div class="drawer-label">Click a task to focus node:</div>
       <div id="drawer-task-list"></div>
     </div>
   </div>
 
-  <!-- INFINITE CANVAS -->
+  <div id="pomodoro-widget">
+    <div class="pomo-top">
+      <span class="pomo-label">&#9201; FOCUS TIMER</span>
+      <div class="pomo-presets">
+        <button class="pomo-preset-btn active" data-mins="25">25m</button>
+        <button class="pomo-preset-btn" data-mins="50">50m</button>
+      </div>
+    </div>
+    <div class="pomo-display" id="pomo-display">25:00</div>
+    <div class="pomo-controls">
+      <button id="pomo-start-btn" class="pomo-btn primary">Start</button>
+      <button id="pomo-reset-btn" class="pomo-btn">Reset</button>
+    </div>
+    <div class="pomo-logged" id="pomo-logged">No Pomodoro used yet</div>
+  </div>
+
   <main id="canvas-viewport">
     <div id="canvas-world">
       <svg id="connections-svg"></svg>
     </div>
   </main>
-
   <canvas id="confetti-canvas"></canvas>
-
   <script type="module" src="main.js"></script>
 </body>
 </html>

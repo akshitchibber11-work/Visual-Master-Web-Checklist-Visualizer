@@ -5,29 +5,52 @@ import { initWizard, openWizardModal } from './wizard.js';
 import { initPomodoro } from './pomodoro.js';
 import { initShareModal } from './share.js';
 
+// --- 1. HERO AUTO-CASCADE + CANVAS TUTORIAL POP-UP ---
 const heroOverlay = document.getElementById('hero-overlay');
 const heroCards = document.querySelectorAll('.hero-node-card');
+const tutorialPopup = document.getElementById('tutorial-popup');
+let hasShownTutorial = false;
 
 setTimeout(() => {
   heroCards.forEach((card, idx) => {
-    setTimeout(() => { card.classList.add('opened'); }, idx * 320);
+    setTimeout(() => { card.classList.add('opened'); }, idx * 300);
   });
 }, 2000);
 
-function closeHero() {
-  heroOverlay.classList.add('closing');
-  setTimeout(() => { heroOverlay.classList.add('hidden'); }, 400);
+function showCanvasTutorialOnce() {
+  if (!hasShownTutorial) {
+    hasShownTutorial = true;
+    tutorialPopup.classList.remove('hidden');
+  }
 }
 
-document.getElementById('start-btn').onclick = () => { closeHero(); openWizardModal(); };
-document.getElementById('quick-blank-btn').onclick = () => { closeHero(); };
-document.getElementById('open-wizard-btn').onclick = () => { openWizardModal(); };
+function closeHero(openWizardAfter = false) {
+  heroOverlay.classList.add('closing');
+  setTimeout(() => {
+    heroOverlay.classList.add('hidden');
+    if (openWizardAfter) {
+      openWizardModal();
+    } else {
+      showCanvasTutorialOnce();
+    }
+  }, 380);
+}
 
+document.getElementById('start-btn').onclick = () => closeHero(true);
+document.getElementById('quick-blank-btn').onclick = () => closeHero(false);
+document.getElementById('open-wizard-btn').onclick = () => openWizardModal();
+
+document.getElementById('tut-close-btn').onclick = () => tutorialPopup.classList.add('hidden');
+document.getElementById('tut-got-it-btn').onclick = () => tutorialPopup.classList.add('hidden');
+document.getElementById('open-tut-btn').onclick = () => tutorialPopup.classList.remove('hidden');
+
+// --- 2. TOP TUTORIAL PILL ---
 const guideSteps = [
-  { chip: 'STEP 1/4', chipBg: '#f2cd5a', chipFg: '#0b0b0e', html: 'Click <b>+ Task</b> or <b>Quick Setup</b> to spawn nodes.' },
-  { chip: 'STEP 2/4', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'Drag <b># onto #</b> in the Sequence list to link nodes.' },
-  { chip: 'STEP 3/4', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Use <b>Reorder ▾</b> for Grid, Circle, Rectangle, or Triangle.' },
-  { chip: 'STEP 4/4', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'Run the <b>Focus Timer</b> & click <b>Share</b> for your 9:16 story!' }
+  { chip: 'STEP 1/5', chipBg: '#f2cd5a', chipFg: '#0b0b0e', html: 'Click <b>+ Task</b> or <b>+ Add Link</b> to spawn nodes.' },
+  { chip: 'STEP 2/5', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'On a Link node, click <b>▾</b> to paste a URL, then close <b>▾</b> to open it.' },
+  { chip: 'STEP 3/5', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'Click <b>🗑️</b> in the left Sequence list to delete & auto-bridge to next.' },
+  { chip: 'STEP 4/5', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Open <b>Batch List ▾</b> near Pomodoro to <b>Add On</b> or <b>Rewrite</b>.' },
+  { chip: 'STEP 5/5', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Click <b>Share</b> to export your 9:16 Instagram/WhatsApp story card!' }
 ];
 let currentPage = 0;
 
@@ -46,6 +69,7 @@ renderGuideBar();
 document.getElementById('guide-prev').onclick = () => { currentPage = (currentPage - 1 + guideSteps.length) % guideSteps.length; renderGuideBar(); };
 document.getElementById('guide-next').onclick = () => { currentPage = (currentPage + 1) % guideSteps.length; renderGuideBar(); };
 
+// --- 3. 12 STUDIO PALETTES + COLOR WHEEL ---
 const paletteGrid = document.getElementById('palette-grid');
 const bgColorWheel = document.getElementById('bg-color-wheel');
 
@@ -80,6 +104,7 @@ STUDIO_PALETTES.forEach(p => {
 bgColorWheel.oninput = (e) => applyTheme(e.target.value);
 applyTheme('#61a6f1');
 
+// --- 4. REORDER SPLIT DROPDOWN ---
 const reorderMenuToggle = document.getElementById('reorder-menu-toggle');
 const topologyMenu = document.getElementById('topology-menu');
 
@@ -97,6 +122,7 @@ document.querySelectorAll('.topo-item').forEach(btn => {
 });
 window.addEventListener('click', () => { topologyMenu.classList.add('hidden'); });
 
+// --- 5. EXPANDABLE GREEN PROGRESS PIE & WAVE EFFECT ---
 const progressWidget = document.getElementById('progress-widget');
 const progressToggle = document.getElementById('progress-toggle');
 const pieCircle = document.getElementById('pie-circle');
@@ -149,6 +175,7 @@ function updateProgressUI(celebrate = false) {
   }
 }
 
+// --- 6. CONFETTI BURST ---
 const confettiCanvas = document.getElementById('confetti-canvas');
 const ctx = confettiCanvas.getContext('2d');
 let particles = [];
@@ -175,18 +202,119 @@ function animateConfetti() {
   if (particles.length > 0) requestAnimationFrame(animateConfetti);
 }
 
+// --- 7. + TASK & + ADD LINK BUTTONS ---
 document.getElementById('add-node-btn').onclick = () => {
   const paletteAccents = ['#737fcc', '#ee6e78', '#61a6f1', '#fdb256', '#f09bff', '#f2cd5a'];
   const randomColor = paletteAccents[state.nodes.length % paletteAccents.length];
   const offset = (state.nodes.length % 6) * 28;
-  state.nodes.push({ id: state.nextId++, title: 'Add text on your own', x: (340 - state.view.panX) / state.view.scale + offset, y: (170 - state.view.panY) / state.view.scale + offset, color: randomColor, done: false });
+  state.nodes.push({
+    id: state.nextId++,
+    title: 'Add text on your own',
+    x: (340 - state.view.panX) / state.view.scale + offset,
+    y: (170 - state.view.panY) / state.view.scale + offset,
+    color: randomColor,
+    done: false
+  });
   renderCanvas();
   updateProgressUI(false);
 };
 
+document.getElementById('add-link-btn').onclick = () => {
+  const offset = (state.nodes.length % 6) * 28;
+  state.nodes.push({
+    id: state.nextId++,
+    title: 'Tutorial',
+    url: '',
+    isLink: true,
+    linkOpen: true,
+    x: (360 - state.view.panX) / state.view.scale + offset,
+    y: (190 - state.view.panY) / state.view.scale + offset,
+    color: '#61a6f1',
+    done: false
+  });
+  renderCanvas();
+  updateProgressUI(false);
+};
+
+// --- 8. BATCH LIST DROPDOWN (ADD ON / REWRITE NEAR POMODORO) ---
+const batchWidget = document.getElementById('batch-widget');
+const batchToggle = document.getElementById('batch-toggle');
+const batchTextarea = document.getElementById('batch-textarea');
+const batchApplyBtn = document.getElementById('batch-apply-btn');
+let batchMode = 'addon';
+
+batchToggle.onclick = () => {
+  batchWidget.classList.toggle('collapsed');
+};
+
+document.querySelectorAll('.batch-tab').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.batch-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    batchMode = tab.dataset.mode;
+    batchApplyBtn.textContent = batchMode === 'addon' ? 'Append to Last Node →' : 'Overwrite Canvas Nodes →';
+    batchApplyBtn.style.background = batchMode === 'addon' ? '#16a34a' : '#ee6e78';
+  };
+});
+
+batchApplyBtn.onclick = () => {
+  const items = batchTextarea.value.split(',').map(t => t.trim()).filter(Boolean);
+  if (items.length === 0) return;
+
+  const paletteAccents = ['#737fcc', '#ee6e78', '#61a6f1', '#fdb256', '#f09bff', '#f2cd5a'];
+
+  if (batchMode === 'rewrite') {
+    state.nodes = [];
+    state.connections = [];
+    state.nextId = 1;
+    items.forEach((title, idx) => {
+      const id = state.nextId++;
+      state.nodes.push({
+        id,
+        title,
+        x: 300 + idx * 240,
+        y: 180,
+        color: paletteAccents[idx % paletteAccents.length],
+        done: false
+      });
+      if (idx > 0) state.connections.push({ from: id - 1, to: id });
+    });
+  } else {
+    // Add On: connect from the very last node in current canvas
+    let prevNode = state.nodes.length > 0 ? state.nodes[state.nodes.length - 1] : null;
+    items.forEach((title, idx) => {
+      const id = state.nextId++;
+      const startX = prevNode ? prevNode.x + 240 : 320;
+      const startY = prevNode ? prevNode.y : 180;
+      const newNode = {
+        id,
+        title,
+        x: startX,
+        y: startY,
+        color: paletteAccents[(state.nodes.length + idx) % paletteAccents.length],
+        done: false
+      };
+      state.nodes.push(newNode);
+      if (prevNode) {
+        state.connections.push({ from: prevNode.id, to: newNode.id });
+      }
+      prevNode = newNode;
+    });
+  }
+
+  batchTextarea.value = '';
+  renderCanvas();
+  reorderNodesLayout(state.activeTopology);
+  updateProgressUI(false);
+};
+
+// --- 9. BOOTSTRAP ---
 initCanvas((celebrate) => updateProgressUI(celebrate));
 initAnimator();
-initWizard(applyTheme, updateProgressUI);
+initWizard(applyTheme, (celebrate) => {
+  updateProgressUI(celebrate);
+  showCanvasTutorialOnce();
+});
 initPomodoro();
 initShareModal();
 renderCanvas();

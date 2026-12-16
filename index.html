@@ -15,6 +15,7 @@
   </svg>
   <div class="texture-overlay"></div>
 
+  <!-- HERO SECTION -->
   <section id="hero-overlay">
     <div class="hero-grid-bg"></div>
     <div class="hero-scroll-wrap">
@@ -24,11 +25,11 @@
           <span class="dot" style="background:#00e5ff;"></span>
           <span class="dot" style="background:#ff6b9d;"></span>
           <span class="dot" style="background:#16a34a;"></span>
-          <span>VISUAL WORKSPACE • ZERO BLOAT • UNDER 35 KB</span>
+          <span>VISUAL WORKSPACE • ZERO BLOAT • UNDER 40 KB</span>
         </div>
         <h1 class="hero-title">STOP STARING AT<br><span class="hero-title-accent">DEAD TO-DO LISTS.</span></h1>
         <p class="hero-desc">
-          Brain-dump messy tasks in 5 seconds, watch them snap into an interactive visual roadmap, lock in with Pomodoro focus sprints, and flex your 9:16 proof-of-work story.
+          Brain-dump messy tasks in 5 seconds, attach reference links, snap them into a visual roadmap, lock in with Pomodoro focus sprints, and flex your 9:16 proof-of-work story.
         </p>
         <div class="hero-cta-row">
           <button id="start-btn" class="hero-start-btn">Start Building Map &rarr;</button>
@@ -45,16 +46,14 @@
           <h3>5-Second Comma Brain-Dump</h3>
           <p>Type everything in your head separated by commas. Our engine auto-builds, numbers, and wires your entire action plan instantly.</p>
         </div>
-
         <div class="hero-node-card" style="--node-accent:#61a6f1;">
           <div class="h-node-top">
             <span class="h-node-num" style="background:#61a6f1; color:#0b0b0e;">#02</span>
             <span class="h-node-tag">DEVS &amp; GAME CREATORS</span>
           </div>
-          <h3>Map Mechanics &amp; Sprints</h3>
-          <p>Visualize wireframes, game loops, APIs, and bug fixes as connected nodes so you always know what blocks what.</p>
+          <h3>Map Mechanics &amp; Link Nodes</h3>
+          <p>Visualize wireframes, game loops, and attach clickable YouTube tutorials or docs directly inside link nodes.</p>
         </div>
-
         <div class="hero-node-card" style="--node-accent:#f09bff;">
           <div class="h-node-top">
             <span class="h-node-num" style="background:#f09bff; color:#0b0b0e;">#03</span>
@@ -63,7 +62,6 @@
           <h3>Turn Syllabi Into Visual Paths</h3>
           <p>Break 12 heavy chapters into bite-sized nodes, reorder them into pyramids or rings, and watch your completion ring turn green.</p>
         </div>
-
         <div class="hero-node-card" style="--node-accent:#16a34a;">
           <div class="h-node-top">
             <span class="h-node-num" style="background:#16a34a; color:#ffffff;">#04</span>
@@ -72,16 +70,14 @@
           <h3>Spot Bottlenecks in Red</h3>
           <p>Hit <b>Animate</b> to watch a live signal travel through your workflow—blinking green on finished nodes and red on unfinished work.</p>
         </div>
-
         <div class="hero-node-card" style="--node-accent:#fdb256;">
           <div class="h-node-top">
             <span class="h-node-num" style="background:#fdb256; color:#0b0b0e;">#05</span>
-            <span class="h-node-tag">4 TOPOLOGY ENGINES</span>
+            <span class="h-node-tag">SMART SEQUENCE EDITING</span>
           </div>
-          <h3>Untangle Chaos in One Click</h3>
-          <p>Jumbled your nodes while brainstorming? Snap them cleanly into a Serpentine Grid, Circular Ring, Rectangle, or Pyramid.</p>
+          <h3>Auto-Bridge Trash &amp; Batch Edit</h3>
+          <p>Delete any node from the sidebar and watch the chain auto-reconnect to the next node—or append/rewrite lists anytime.</p>
         </div>
-
         <div class="hero-node-card" style="--node-accent:#00e5ff;">
           <div class="h-node-top">
             <span class="h-node-num" style="background:#00e5ff; color:#0b0b0e;">#06</span>
@@ -90,7 +86,6 @@
           <h3>25m &amp; 50m Deep Focus Timer</h3>
           <p>No tab-switching to external timers. Run distraction-free focus blocks right beside your nodes and log every focused minute.</p>
         </div>
-
         <div class="hero-node-card" style="--node-accent:#ee6e78;">
           <div class="h-node-top">
             <span class="h-node-num" style="background:#ee6e78; color:#ffffff;">#07</span>
@@ -99,7 +94,6 @@
           <h3>Match Your Mood &amp; Vibe</h3>
           <p>Switch between Jarvis HUD, Sakura Bloom, Monochromatic, Cyberpunk, Matcha, and custom color-wheel themes anytime.</p>
         </div>
-
         <div class="hero-node-card" style="--node-accent:#4ade80;">
           <div class="h-node-top">
             <span class="h-node-num" style="background:#4ade80; color:#0b0b0e;">#08</span>
@@ -112,10 +106,44 @@
     </div>
   </section>
 
+  <!-- CANVAS TUTORIAL POP-UP MODAL (TRIGGERS WHEN ENTERING CANVAS) -->
+  <div id="tutorial-popup" class="modal-backdrop hidden">
+    <div class="wizard-card tutorial-card-box">
+      <div class="wizard-top-bar">
+        <span class="wizard-badge">&#128218; QUICK CANVAS GUIDE</span>
+        <button id="tut-close-btn" class="icon-close-btn" title="Close">&times;</button>
+      </div>
+      <h2>Master Your Canvas in 15 Seconds</h2>
+      <p class="wizard-sub">Everything is keyboard-and-mouse fast:</p>
+      <div class="tut-steps-list">
+        <div class="tut-step-row">
+          <span class="tut-num" style="background:#f2cd5a; color:#0b0b0e;">1</span>
+          <div><strong>+ Task &amp; + Add Link:</strong> Spawn task boxes or clickable resource nodes. On a Link node, click <b>▾</b> to paste any URL (like a YouTube tutorial), then close <b>▾</b> to activate the clickable link.</div>
+        </div>
+        <div class="tut-step-row">
+          <span class="tut-num" style="background:#ee6e78; color:#fff;">2</span>
+          <div><strong>Smart Trashcan in Sidebar:</strong> Click the mini <b>🗑️</b> beside any node in the left Sequence list to remove it and auto-connect the chain to the very next node.</div>
+        </div>
+        <div class="tut-step-row">
+          <span class="tut-num" style="background:#00e5ff; color:#0b0b0e;">3</span>
+          <div><strong>Batch List (Add On / Rewrite):</strong> Open the <b>Batch List ▾</b> box beside the Pomodoro timer to append new comma-separated tasks to the end of your chain or overwrite the whole board.</div>
+        </div>
+        <div class="tut-step-row">
+          <span class="tut-num" style="background:#16a34a; color:#fff;">4</span>
+          <div><strong>Animate, Reorder &amp; 9:16 Share:</strong> Pulse completed vs. pending nodes, snap into Grid/Circle/Triangle layouts, and export a 9:16 progress story.</div>
+        </div>
+      </div>
+      <div class="wizard-footer">
+        <button id="tut-got-it-btn" class="wizard-primary-btn">Got It, Let's Build &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK SETUP WIZARD MODAL -->
   <div id="wizard-modal" class="modal-backdrop hidden">
     <div class="wizard-card">
       <div class="wizard-top-bar">
-        <span class="wizard-badge">⚡ QUICK WORKSPACE GENERATOR</span>
+        <span class="wizard-badge">&#9889; QUICK WORKSPACE GENERATOR</span>
         <button id="wizard-close-btn" class="icon-close-btn" title="Close">&times;</button>
       </div>
       <div id="wizard-step-1">
@@ -141,10 +169,11 @@
     </div>
   </div>
 
+  <!-- 9:16 SHARE MODAL -->
   <div id="share-modal" class="modal-backdrop hidden">
     <div class="wizard-card share-card-box">
       <div class="wizard-top-bar">
-        <span class="wizard-badge">📱 9:16 STORY SNAPSHOT</span>
+        <span class="wizard-badge">&#128241; 9:16 STORY SNAPSHOT</span>
         <button id="share-close-btn" class="icon-close-btn" title="Close">&times;</button>
       </div>
       <h2>Share Your Progress</h2>
@@ -159,12 +188,14 @@
     </div>
   </div>
 
+  <!-- TOP BAR -->
   <header id="top-bar">
     <div class="guide-pill" id="guide-pill">
-      <span class="guide-step-chip" id="guide-chip">STEP 1/4</span>
+      <span class="guide-step-chip" id="guide-chip">STEP 1/5</span>
       <button id="guide-prev" title="Previous Tip">&lsaquo;</button>
-      <span id="guide-text">Click <b>+ Task</b> or <b>Quick Setup</b> to spawn nodes.</span>
+      <span id="guide-text">Click <b>+ Task</b> or <b>+ Add Link</b> to spawn nodes.</span>
       <button id="guide-next" title="Next Tip">&rsaquo;</button>
+      <button id="open-tut-btn" class="tut-help-btn" title="Open Full Tutorial Pop-up">?</button>
     </div>
     <div class="action-pill">
       <button class="pill-btn" id="anim-toggle-btn" title="Walk through tasks in sequence">
@@ -186,15 +217,19 @@
     </div>
   </header>
 
+  <!-- LEFT PANEL -->
   <aside id="left-panel">
     <div class="brand-header">
       <span>VISUAL MASTER</span>
-      <span class="version-tag">v5.0</span>
+      <span class="version-tag">v6.0</span>
     </div>
     <div class="tool-row">
       <button class="tool-btn primary-tool" id="add-node-btn" title="Create New Task">+ Task</button>
       <button class="tool-btn" id="hand-tool-btn" title="Hold & Drag Canvas">&#9995; Hand</button>
     </div>
+    <button class="tool-btn link-tool-btn" id="add-link-btn" title="Add Clickable Link Node (e.g. YouTube Tutorial)">
+      &#128279; + Add Link
+    </button>
     <div class="panel-section">
       <div class="section-label">12 Studio Palettes</div>
       <div class="palette-grid" id="palette-grid"></div>
@@ -204,11 +239,12 @@
       </div>
     </div>
     <div class="panel-section list-section">
-      <div class="section-label">Sequence (Drag # onto # to link)</div>
+      <div class="section-label">Sequence (Drag # • &#128465; Bridge)</div>
       <div id="node-list"></div>
     </div>
   </aside>
 
+  <!-- TOP RIGHT GREEN PROGRESS WIDGET -->
   <div id="progress-widget" class="collapsed">
     <div id="wave-sheen"></div>
     <div class="progress-header" id="progress-toggle" title="Click to inspect tasks & wave progress">
@@ -230,6 +266,23 @@
     </div>
   </div>
 
+  <!-- BOTTOM RIGHT BATCH LIST DROPDOWN (NEAR POMODORO) -->
+  <div id="batch-widget" class="collapsed">
+    <div class="batch-header" id="batch-toggle" title="Add On to existing chain or Rewrite canvas nodes">
+      <span>&#9889; Batch List</span>
+      <span class="batch-chevron" id="batch-chevron">&#9652;</span>
+    </div>
+    <div class="batch-body" id="batch-body">
+      <div class="batch-mode-tabs">
+        <button class="batch-tab active" data-mode="addon">+ Add On</button>
+        <button class="batch-tab" data-mode="rewrite">&#8635; Rewrite</button>
+      </div>
+      <textarea id="batch-textarea" rows="3" placeholder="e.g. test physics, fix lighting, publish"></textarea>
+      <button id="batch-apply-btn" class="batch-apply-btn">Append to Last Node &rarr;</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM RIGHT POMODORO FOCUS WIDGET -->
   <div id="pomodoro-widget">
     <div class="pomo-top">
       <span class="pomo-label">&#9201; FOCUS TIMER</span>

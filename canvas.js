@@ -87,7 +87,38 @@ export function focusOnNode(nodeId) {
   }, 1800);
 }
 
-// --- MULTI-TOPOLOGY REORDER ENGINE ---
+// Delete node from sidebar trashcan & auto-bridge incoming connections to the very next node in order
+export function deleteNodeAndBridge(nodeId) {
+  const idx = state.nodes.findIndex(n => n.id === nodeId);
+  if (idx === -1) return;
+
+  const nextNode = state.nodes[idx + 1] || null;
+  const incomingSources = state.connections
+    .filter(c => c.to === nodeId)
+    .map(c => c.from);
+
+  // Remove node and all old edges attached to it
+  state.nodes.splice(idx, 1);
+  state.connections = state.connections.filter(c => c.from !== nodeId && c.to !== nodeId);
+
+  // Bridge previous connected nodes directly to the very next node
+  if (nextNode) {
+    incomingSources.forEach(srcId => {
+      if (srcId !== nextNode.id) {
+        const alreadyLinked = state.connections.some(
+          c => (c.from === srcId && c.to === nextNode.id) || (c.from === nextNode.id && c.to === srcId)
+        );
+        if (!alreadyLinked) {
+          state.connections.push({ from: srcId, to: nextNode.id });
+        }
+      }
+    });
+  }
+
+  renderCanvas();
+  onStateChangeCallback(false);
+}
+
 export function reorderNodesLayout(topology = state.activeTopology) {
   state.activeTopology = topology;
   const n = state.nodes.length;
@@ -110,24 +141,14 @@ export function reorderNodesLayout(topology = state.activeTopology) {
     state.nodes.forEach((node, idx) => {
       const dist = (idx / n) * perimeter;
       let px = 0, py = 0;
-      if (dist < width) {
-        px = dist;
-        py = 0;
-      } else if (dist < width + height) {
-        px = width;
-        py = dist - width;
-      } else if (dist < 2 * width + height) {
-        px = width - (dist - (width + height));
-        py = height;
-      } else {
-        px = 0;
-        py = height - (dist - (2 * width + height));
-      }
+      if (dist < width) { px = dist; py = 0; }
+      else if (dist < width + height) { px = width; py = dist - width; }
+      else if (dist < 2 * width + height) { px = width - (dist - (width + height)); py = height; }
+      else { px = 0; py = height - (dist - (2 * width + height)); }
       node.x = Math.round(centerX - width / 2 + px - 95);
       node.y = Math.round(centerY - height / 2 + py - 40);
     });
   } else if (topology === 'triangle') {
-    // Classic 3-vertex triangle perimeter OR pyramid rows
     let idx = 0;
     let row = 0;
     const gapX = 230;
@@ -143,7 +164,6 @@ export function reorderNodesLayout(topology = state.activeTopology) {
       row++;
     }
   } else {
-    // Default Serpentine Grid
     const cols = Math.max(2, Math.ceil(Math.sqrt(n)));
     const startX = 290;
     const startY = 120;
@@ -164,7 +184,13 @@ export function reorderNodesLayout(topology = state.activeTopology) {
   state.view.panY = 0;
   applyTransform(true);
   renderCanvas();
-  setTimeout(renderConnections, 420); // Redraw lines after smooth CSS position transition
+  setTimeout(renderConnections, 420);
+}
+
+function normalizeUrl(raw) {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
 export function renderCanvas() {
@@ -185,16 +211,35 @@ export function renderCanvas() {
     el.style.borderColor = node.done ? '#16a34a' : node.color;
     el.dataset.id = node.id;
 
+    const cleanUrl = normalizeUrl(node.url);
+    const linkDropBtnHtml = node.isLink
+      ? `<button class="node-link-drop-btn" title="Paste or Edit URL">${node.linkOpen ? '▴' : '▾'}</button>`
+      : '';
+
+    const activeLinkHtml = node.isLink && !node.linkOpen && cleanUrl
+      ? `<a class="node-active-link" href="${cleanUrl}" target="_blank" rel="noopener noreferrer">&#128279; Open ${node.title || 'Link'} &nearr;</a>`
+      : '';
+
+    const linkDrawerHtml = node.isLink && node.linkOpen
+      ? `<div class="node-link-drawer">
+           <input type="text" class="node-link-input" value="${node.url || ''}" placeholder="Paste YouTube or web link..." />
+           <div class="node-link-hint">Close ▾ or press Enter to activate link</div>
+         </div>`
+      : '';
+
     el.innerHTML = `
       <div class="node-header">
         <span class="node-num" style="background:${node.done ? '#16a34a' : node.color}">#${displayNum}</span>
         <div class="node-actions">
+          ${linkDropBtnHtml}
           <input type="color" class="node-color-picker" value="${node.color}" title="Node Color">
           <input type="checkbox" class="node-check" ${node.done ? 'checked' : ''} title="Complete Task">
           <button class="node-del" title="Remove Node">&times;</button>
         </div>
       </div>
       <div class="node-title" contenteditable="true" spellcheck="false">${node.title}</div>
+      ${activeLinkHtml}
+      ${linkDrawerHtml}
     `;
 
     let draggingNode = false;
@@ -206,7 +251,8 @@ export function renderCanvas() {
         state.view.handMode ||
         e.target.classList.contains('node-title') ||
         e.target.tagName === 'INPUT' ||
-        e.target.tagName === 'BUTTON'
+        e.target.tagName === 'BUTTON' ||
+        e.target.tagName === 'A'
       ) return;
       e.stopPropagation();
       world.classList.add('no-transition');
@@ -238,6 +284,33 @@ export function renderCanvas() {
       renderSidebarList();
       onStateChangeCallback(false);
     });
+    titleEl.addEventListener('blur', () => {
+      if (node.isLink && !node.linkOpen && node.url) renderCanvas();
+    });
+
+    // Link Node Dropdown Toggle & Paste Input
+    if (node.isLink) {
+      const dropBtn = el.querySelector('.node-link-drop-btn');
+      dropBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        node.linkOpen = !node.linkOpen;
+        renderCanvas();
+      });
+
+      const urlInput = el.querySelector('.node-link-input');
+      if (urlInput) {
+        urlInput.addEventListener('input', (e) => {
+          node.url = e.target.value;
+        });
+        urlInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            node.linkOpen = false;
+            renderCanvas();
+          }
+        });
+      }
+    }
 
     el.querySelector('.node-color-picker').addEventListener('input', (e) => {
       node.color = e.target.value;
@@ -276,11 +349,20 @@ export function renderSidebarList() {
     item.className = 'node-list-item';
     item.draggable = true;
     const badgeColor = node.done ? '#16a34a' : node.color;
+    const prefixIcon = node.isLink ? '🔗 ' : '';
 
     item.innerHTML = `
-      <span class="node-badge" style="background:${badgeColor}">${index + 1}</span>
-      <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${node.title}</span>
+      <div class="node-list-left">
+        <span class="node-badge" style="background:${badgeColor}">${index + 1}</span>
+        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${prefixIcon}${node.title}</span>
+      </div>
+      <button class="sidebar-trash-btn" title="Delete & auto-connect to next node">&#128465;</button>
     `;
+
+    item.querySelector('.sidebar-trash-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteNodeAndBridge(node.id);
+    });
 
     item.addEventListener('dragstart', () => {
       draggedListId = node.id;

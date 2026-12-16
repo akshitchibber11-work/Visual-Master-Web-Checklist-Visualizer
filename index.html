@@ -15,37 +15,61 @@
   </svg>
   <div class="texture-overlay"></div>
 
-  <!-- =========================================================
-       HERO SECTION (FULL-SCREEN EMPOWERING + 1.5s KINETIC ONE-LINERS)
-       ========================================================= -->
+  <!-- HERO SECTION -->
   <section id="hero-overlay">
     <div class="hero-grid-bg"></div>
-
-    <!-- Top-Right Hero Share Button -->
     <button id="hero-share-btn" class="hero-top-share-btn" title="Share Visual Master link with productivity message">
       &#8599; Share
     </button>
 
     <div class="hero-center-stage">
       <h1 class="hero-title">STOP STARING AT<br><span class="hero-title-accent">DEAD TO-DO LISTS.</span></h1>
-
       <p class="hero-empower-sub">
         Restructure your life today. Make Visual Master your daily task partner.
       </p>
-
-      <!-- 1.5s Animated One-Liner Stage -->
       <div class="hero-ticker-stage">
         <div id="hero-dynamic-line" class="hero-dynamic-line">
           Save <span style="color:#4ade80;">time.</span>
         </div>
       </div>
-
       <div class="hero-cta-row">
         <button id="start-btn" class="hero-start-btn">Start Building Map &rarr;</button>
         <button id="quick-blank-btn" class="hero-secondary-btn">Open Blank Canvas</button>
       </div>
+      <div class="hero-pc-notice">
+        &#128421;&#65039; Optimized for PC / Desktop use only
+      </div>
     </div>
   </section>
+
+  <!-- MASTER TOP-CENTER HUD DROPDOWN BUTTON (TOGGLES ALL WORKSPACE PANELS) -->
+  <button id="master-hud-toggle" class="master-hud-btn" title="Show or hide all workspace controls">
+    <span class="hud-pulse-dot"></span>
+    <span id="master-hud-label">Studio Controls</span>
+    <span id="master-hud-arrow">&#9662;</span>
+  </button>
+
+  <!-- HANDS-FREE MIC PRIVACY DISCLAIMER POP-UP -->
+  <div id="mic-disclaimer-modal" class="modal-backdrop hidden">
+    <div class="wizard-card mic-privacy-box">
+      <div class="wizard-top-bar">
+        <span class="wizard-badge">&#127908; ZERO-HANDS VOICE CONTROL</span>
+        <button id="mic-disc-close" class="icon-close-btn" title="Close">&times;</button>
+      </div>
+      <h2>Hands-Free Task Completion</h2>
+      <p class="wizard-sub">
+        Close tasks without touching your keyboard or mouse—just say <strong>"Task 1 to 3 done"</strong> or <strong>"Eat bread done"</strong>.
+      </p>
+      <div class="privacy-notice-card">
+        <div class="privacy-title">&#128274; Session-Only Privacy</div>
+        <p>Your microphone is completely optional and toggled by you anytime. Voice recognition runs live in your browser for <strong>this session only</strong>—audio is not recorded, stored, or sent to any external server.</p>
+      </div>
+      <div class="wizard-footer dual">
+        <button id="mic-disc-skip" class="wizard-ghost-btn">Continue Without Mic</button>
+        <button id="mic-disc-enable" class="wizard-primary-btn">&#127908; Turn On Mic Now</button>
+      </div>
+    </div>
+  </div>
 
   <!-- CANVAS TUTORIAL POP-UP MODAL -->
   <div id="tutorial-popup" class="modal-backdrop hidden">
@@ -55,23 +79,23 @@
         <button id="tut-close-btn" class="icon-close-btn" title="Close">&times;</button>
       </div>
       <h2>Master Your Canvas in 15 Seconds</h2>
-      <p class="wizard-sub">Everything is keyboard-and-mouse fast:</p>
+      <p class="wizard-sub">Click the red <b>Studio Controls &#9662;</b> button at the top-center anytime to show or hide all tools:</p>
       <div class="tut-steps-list">
         <div class="tut-step-row">
           <span class="tut-num" style="background:#f2cd5a; color:#0b0b0e;">1</span>
           <div><strong>+ Task &amp; + Add Link:</strong> Spawn task boxes or clickable resource nodes. On a Link node, click <b>&#9662;</b> to paste any URL (like a YouTube tutorial), then close <b>&#9662;</b> to activate the clickable link.</div>
         </div>
         <div class="tut-step-row">
-          <span class="tut-num" style="background:#ee6e78; color:#fff;">2</span>
+          <span class="tut-num" style="background:#4ade80; color:#0b0b0e;">2</span>
+          <div><strong>Zero-Hands Voice Mic:</strong> Toggle <b>Mic ON</b> and say <i>"Task 1 done"</i>, <i>"Task 1 to 5 done"</i>, or the task name like <i>"Eat bread done"</i>.</div>
+        </div>
+        <div class="tut-step-row">
+          <span class="tut-num" style="background:#ee6e78; color:#fff;">3</span>
           <div><strong>Smart Trashcan in Sidebar:</strong> Click the mini <b>&#128465;</b> beside any node in the left Sequence list to remove it and auto-connect the chain to the very next node.</div>
         </div>
         <div class="tut-step-row">
-          <span class="tut-num" style="background:#00e5ff; color:#0b0b0e;">3</span>
-          <div><strong>Batch List (Add On / Rewrite):</strong> Open the <b>Batch List &#9662;</b> box beside the Pomodoro timer to append new comma-separated tasks to the end of your chain or overwrite the whole board.</div>
-        </div>
-        <div class="tut-step-row">
-          <span class="tut-num" style="background:#16a34a; color:#fff;">4</span>
-          <div><strong>Animate, Reorder &amp; 9:16 Share:</strong> Pulse completed vs. pending nodes, snap into Grid/Circle/Triangle layouts, and export a 9:16 progress story.</div>
+          <span class="tut-num" style="background:#00e5ff; color:#0b0b0e;">4</span>
+          <div><strong>Batch List (Add On / Rewrite):</strong> Open <b>Batch List &#9662;</b> near Pomodoro to append new comma-separated tasks to the end of your chain or overwrite the whole board.</div>
         </div>
       </div>
       <div class="wizard-footer">
@@ -129,115 +153,131 @@
     </div>
   </div>
 
-  <!-- TOP BAR -->
-  <header id="top-bar">
-    <div class="guide-pill" id="guide-pill">
-      <span class="guide-step-chip" id="guide-chip">STEP 1/5</span>
-      <button id="guide-prev" title="Previous Tip">&lsaquo;</button>
-      <span id="guide-text">Click <b>+ Task</b> or <b>+ Add Link</b> to spawn nodes.</span>
-      <button id="guide-next" title="Next Tip">&rsaquo;</button>
-      <button id="open-tut-btn" class="tut-help-btn" title="Open Full Tutorial Pop-up">?</button>
-    </div>
-    <div class="action-pill">
-      <button class="pill-btn" id="anim-toggle-btn" title="Walk through tasks in sequence">
-        <span id="anim-icon">&#9654;</span> <span id="anim-label">Animate</span>
+  <!-- WORKSPACE HUD LAYER (HIDDEN BY DEFAULT UNTIL TOP-CENTER BUTTON IS CLICKED) -->
+  <div id="workspace-hud" class="hud-hidden">
+    <!-- TOP BAR -->
+    <header id="top-bar">
+      <div class="guide-pill" id="guide-pill">
+        <span class="guide-step-chip" id="guide-chip">STEP 1/5</span>
+        <button id="guide-prev" title="Previous Tip">&lsaquo;</button>
+        <span id="guide-text">Click <b>+ Task</b> or <b>+ Add Link</b> to spawn nodes.</span>
+        <button id="guide-next" title="Next Tip">&rsaquo;</button>
+        <button id="open-tut-btn" class="tut-help-btn" title="Open Full Tutorial Pop-up">?</button>
+      </div>
+      <div class="action-pill">
+        <button class="pill-btn" id="anim-toggle-btn" title="Walk through tasks in sequence">
+          <span id="anim-icon">&#9654;</span> <span id="anim-label">Animate</span>
+        </button>
+        <div class="split-dropdown-wrap">
+          <button class="pill-btn split-main" id="reorder-btn" title="Reorder using active layout">&#8644; Reorder</button>
+          <button class="pill-btn split-arrow" id="reorder-menu-toggle" title="Choose Topology Shape">&#9662;</button>
+          <div class="topology-menu hidden" id="topology-menu">
+            <div class="topo-header">TOPOLOGY LAYOUT</div>
+            <button class="topo-item active" data-topo="grid">&#9638; Serpentine Grid (Default)</button>
+            <button class="topo-item" data-topo="circle">&#9711; Circular Ring</button>
+            <button class="topo-item" data-topo="rectangle">&#9645; Rectangle Perimeter</button>
+            <button class="topo-item" data-topo="triangle">&#9651; Triangle Pyramid</button>
+          </div>
+        </div>
+        <button class="pill-btn share-trigger-btn" id="open-share-btn" title="Generate 9:16 Shareable Story Image">&#8599; Share</button>
+        <button class="pill-btn" id="open-wizard-btn" title="Quick Generate Tasks & Themes">&#9889; Quick Setup</button>
+      </div>
+    </header>
+
+    <!-- LEFT PANEL -->
+    <aside id="left-panel">
+      <div class="brand-header">
+        <span>VISUAL MASTER</span>
+        <span class="version-tag">v9.0</span>
+      </div>
+      <div class="tool-row">
+        <button class="tool-btn primary-tool" id="add-node-btn" title="Create New Task">+ Task</button>
+        <button class="tool-btn" id="hand-tool-btn" title="Hold & Drag Canvas">&#9995; Hand</button>
+      </div>
+      <button class="tool-btn link-tool-btn" id="add-link-btn" title="Add Clickable Link Node (e.g. YouTube Tutorial)">
+        &#128279; + Add Link
       </button>
-      <div class="split-dropdown-wrap">
-        <button class="pill-btn split-main" id="reorder-btn" title="Reorder using active layout">&#8644; Reorder</button>
-        <button class="pill-btn split-arrow" id="reorder-menu-toggle" title="Choose Topology Shape">&#9662;</button>
-        <div class="topology-menu hidden" id="topology-menu">
-          <div class="topo-header">TOPOLOGY LAYOUT</div>
-          <button class="topo-item active" data-topo="grid">&#9638; Serpentine Grid (Default)</button>
-          <button class="topo-item" data-topo="circle">&#9711; Circular Ring</button>
-          <button class="topo-item" data-topo="rectangle">&#9645; Rectangle Perimeter</button>
-          <button class="topo-item" data-topo="triangle">&#9651; Triangle Pyramid</button>
+      <div class="panel-section">
+        <div class="section-label">12 Studio Palettes</div>
+        <div class="palette-grid" id="palette-grid"></div>
+        <div class="color-wheel-row">
+          <span>Color Wheel</span>
+          <input type="color" id="bg-color-wheel" value="#61a6f1" title="Pick Any Canvas Color" />
         </div>
       </div>
-      <button class="pill-btn share-trigger-btn" id="open-share-btn" title="Generate 9:16 Shareable Story Image">&#8599; Share</button>
-      <button class="pill-btn" id="open-wizard-btn" title="Quick Generate Tasks & Themes">&#9889; Quick Setup</button>
-    </div>
-  </header>
-
-  <!-- LEFT PANEL -->
-  <aside id="left-panel">
-    <div class="brand-header">
-      <span>VISUAL MASTER</span>
-      <span class="version-tag">v7.0</span>
-    </div>
-    <div class="tool-row">
-      <button class="tool-btn primary-tool" id="add-node-btn" title="Create New Task">+ Task</button>
-      <button class="tool-btn" id="hand-tool-btn" title="Hold & Drag Canvas">&#9995; Hand</button>
-    </div>
-    <button class="tool-btn link-tool-btn" id="add-link-btn" title="Add Clickable Link Node (e.g. YouTube Tutorial)">
-      &#128279; + Add Link
-    </button>
-    <div class="panel-section">
-      <div class="section-label">12 Studio Palettes</div>
-      <div class="palette-grid" id="palette-grid"></div>
-      <div class="color-wheel-row">
-        <span>Color Wheel</span>
-        <input type="color" id="bg-color-wheel" value="#61a6f1" title="Pick Any Canvas Color" />
+      <div class="panel-section list-section">
+        <div class="section-label">Sequence (Drag # &bull; &#128465; Bridge)</div>
+        <div id="node-list"></div>
       </div>
-    </div>
-    <div class="panel-section list-section">
-      <div class="section-label">Sequence (Drag # &bull; &#128465; Bridge)</div>
-      <div id="node-list"></div>
-    </div>
-  </aside>
+    </aside>
 
-  <!-- TOP RIGHT GREEN PROGRESS WIDGET -->
-  <div id="progress-widget" class="collapsed">
-    <div id="wave-sheen"></div>
-    <div class="progress-header" id="progress-toggle" title="Click to inspect tasks & wave progress">
-      <svg class="pie-svg" viewBox="0 0 44 44">
-        <circle class="pie-bg" cx="22" cy="22" r="18"></circle>
-        <circle class="pie-fill" id="pie-circle" cx="22" cy="22" r="18" stroke-dasharray="113.1" stroke-dashoffset="113.1"></circle>
-      </svg>
-      <div class="progress-meta">
-        <div class="progress-pct-row">
-          <span id="progress-pct">0%</span>
-          <span class="chevron" id="progress-chevron">&#9662;</span>
+    <!-- BOTTOM-LEFT VOICE MIC DOCK -->
+    <div id="voice-widget">
+      <div class="voice-top-row">
+        <div class="voice-indicator">
+          <span class="mic-dot"></span>
+          <span>VOICE CONTROL</span>
         </div>
-        <div class="progress-sub" id="progress-count">0 / 2 Completed</div>
+        <button id="mic-toggle-btn" class="mic-toggle-btn">Mic OFF</button>
       </div>
+      <div id="mic-status-text" class="mic-status-text">Session-only &bull; No audio saved</div>
+      <div id="mic-transcript-pill" class="mic-transcript-pill hidden"></div>
     </div>
-    <div class="progress-drawer" id="progress-drawer">
-      <div class="drawer-label">Click a task to focus node:</div>
-      <div id="drawer-task-list"></div>
-    </div>
-  </div>
 
-  <!-- BOTTOM RIGHT BATCH LIST DROPDOWN (NEAR POMODORO) -->
-  <div id="batch-widget" class="collapsed">
-    <div class="batch-header" id="batch-toggle" title="Add On to existing chain or Rewrite canvas nodes">
-      <span>&#9889; Batch List</span>
-      <span class="batch-chevron" id="batch-chevron">&#9652;</span>
-    </div>
-    <div class="batch-body" id="batch-body">
-      <div class="batch-mode-tabs">
-        <button class="batch-tab active" data-mode="addon">+ Add On</button>
-        <button class="batch-tab" data-mode="rewrite">&#8635; Rewrite</button>
+    <!-- TOP RIGHT GREEN PROGRESS WIDGET -->
+    <div id="progress-widget" class="collapsed">
+      <div id="wave-sheen"></div>
+      <div class="progress-header" id="progress-toggle" title="Click to inspect tasks & wave progress">
+        <svg class="pie-svg" viewBox="0 0 44 44">
+          <circle class="pie-bg" cx="22" cy="22" r="18"></circle>
+          <circle class="pie-fill" id="pie-circle" cx="22" cy="22" r="18" stroke-dasharray="113.1" stroke-dashoffset="113.1"></circle>
+        </svg>
+        <div class="progress-meta">
+          <div class="progress-pct-row">
+            <span id="progress-pct">0%</span>
+            <span class="chevron" id="progress-chevron">&#9662;</span>
+          </div>
+          <div class="progress-sub" id="progress-count">0 / 2 Completed</div>
+        </div>
       </div>
-      <textarea id="batch-textarea" rows="3" placeholder="e.g. test physics, fix lighting, publish"></textarea>
-      <button id="batch-apply-btn" class="batch-apply-btn">Append to Last Node &rarr;</button>
+      <div class="progress-drawer" id="progress-drawer">
+        <div class="drawer-label">Click a task to focus node:</div>
+        <div id="drawer-task-list"></div>
+      </div>
     </div>
-  </div>
 
-  <!-- BOTTOM RIGHT POMODORO FOCUS WIDGET -->
-  <div id="pomodoro-widget">
-    <div class="pomo-top">
-      <span class="pomo-label">&#9201; FOCUS TIMER</span>
-      <div class="pomo-presets">
-        <button class="pomo-preset-btn active" data-mins="25">25m</button>
-        <button class="pomo-preset-btn" data-mins="50">50m</button>
+    <!-- BOTTOM RIGHT BATCH LIST DROPDOWN (NEAR POMODORO) -->
+    <div id="batch-widget" class="collapsed">
+      <div class="batch-header" id="batch-toggle" title="Add On to existing chain or Rewrite canvas nodes">
+        <span>&#9889; Batch List</span>
+        <span class="batch-chevron" id="batch-chevron">&#9652;</span>
+      </div>
+      <div class="batch-body" id="batch-body">
+        <div class="batch-mode-tabs">
+          <button class="batch-tab active" data-mode="addon">+ Add On</button>
+          <button class="batch-tab" data-mode="rewrite">&#8635; Rewrite</button>
+        </div>
+        <textarea id="batch-textarea" rows="3" placeholder="e.g. test physics, fix lighting, publish"></textarea>
+        <button id="batch-apply-btn" class="batch-apply-btn">Append to Last Node &rarr;</button>
       </div>
     </div>
-    <div class="pomo-display" id="pomo-display">25:00</div>
-    <div class="pomo-controls">
-      <button id="pomo-start-btn" class="pomo-btn primary">Start</button>
-      <button id="pomo-reset-btn" class="pomo-btn">Reset</button>
+
+    <!-- BOTTOM RIGHT POMODORO FOCUS WIDGET -->
+    <div id="pomodoro-widget">
+      <div class="pomo-top">
+        <span class="pomo-label">&#9201; FOCUS TIMER</span>
+        <div class="pomo-presets">
+          <button class="pomo-preset-btn active" data-mins="25">25m</button>
+          <button class="pomo-preset-btn" data-mins="50">50m</button>
+        </div>
+      </div>
+      <div class="pomo-display" id="pomo-display">25:00</div>
+      <div class="pomo-controls">
+        <button id="pomo-start-btn" class="pomo-btn primary">Start</button>
+        <button id="pomo-reset-btn" class="pomo-btn">Reset</button>
+      </div>
+      <div class="pomo-logged" id="pomo-logged">No Pomodoro used yet</div>
     </div>
-    <div class="pomo-logged" id="pomo-logged">No Pomodoro used yet</div>
   </div>
 
   <main id="canvas-viewport">

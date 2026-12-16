@@ -1,4 +1,5 @@
-import { state } from './state.js';
+import { state, getContrastIsDark } from './state.js';
+import { getGroupBounds } from './canvas.js';
 
 export function initShareModal() {
   const modal = document.getElementById('share-modal');
@@ -6,6 +7,8 @@ export function initShareModal() {
   const ctx = canvas.getContext('2d');
 
   document.getElementById('open-share-btn').onclick = () => {
+    canvas.width = 540;
+    canvas.height = 960;
     renderStorySnapshot(ctx, canvas);
     modal.classList.remove('hidden');
   };
@@ -15,11 +18,21 @@ export function initShareModal() {
   };
 
   document.getElementById('share-download-btn').onclick = () => {
+    canvas.width = 540;
+    canvas.height = 960;
+    renderStorySnapshot(ctx, canvas);
     const link = document.createElement('a');
-    link.download = `visual-master-story-${Date.now()}.png`;
+    link.download = `visual-master-result-${Date.now()}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
   };
+
+  const mapBtn = document.getElementById('share-map-btn');
+  if (mapBtn) {
+    mapBtn.onclick = () => {
+      downloadFullCanvasMapPNG();
+    };
+  }
 
   document.getElementById('share-copy-btn').onclick = () => {
     const total = state.nodes.length;
@@ -33,6 +46,174 @@ export function initShareModal() {
     btn.textContent = '✓ Copied!';
     setTimeout(() => { btn.textContent = 'Copy Stats Text'; }, 1600);
   };
+}
+
+export function downloadFullCanvasMapPNG() {
+  const offCanvas = document.createElement('canvas');
+  const ctx = offCanvas.getContext('2d');
+
+  // Compute bounding box across all nodes & groups so the full map fits cleanly
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  state.nodes.forEach(n => {
+    const el = document.querySelector(`.task-node[data-id="${n.id}"]`);
+    const w = el ? el.offsetWidth : 210;
+    const h = el ? el.offsetHeight : 85;
+    if (n.x < minX) minX = n.x;
+    if (n.y < minY) minY = n.y;
+    if (n.x + w > maxX) maxX = n.x + w;
+    if (n.y + h > maxY) maxY = n.y + h;
+  });
+
+  if (state.nodes.length === 0) {
+    minX = 0; minY = 0; maxX = 1280; maxY = 720;
+  }
+
+  const pad = 90;
+  const width = Math.max(1280, Math.round(maxX - minX + pad * 2));
+  const height = Math.max(720, Math.round(maxY - minY + pad * 2));
+  const offsetX = pad - minX;
+  const offsetY = pad - minY;
+
+  offCanvas.width = width;
+  offCanvas.height = height;
+
+  const isDark = getContrastIsDark(state.bgColor);
+  const lineColor = isDark ? '#00e5ff' : '#0b0b0e';
+  const cardBg = isDark ? '#181820' : '#ffffff';
+  const textColor = isDark ? '#ffffff' : '#0b0b0e';
+
+  // 1. Canvas Background & Dot Grid
+  ctx.fillStyle = state.bgColor;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(11,11,14,0.16)';
+  for (let x = 24; x < width; x += 28) {
+    for (let y = 24; y < height; y += 28) {
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }
+
+  // 2. Yellow Dotted Group Enclosures & Double-Line Group Links
+  if (state.showGroupVisuals) {
+    state.groups.forEach(grp => {
+      const b = getGroupBounds(grp.id);
+      if (!b) return;
+      ctx.save();
+      ctx.fillStyle = 'rgba(242, 205, 90, 0.1)';
+      ctx.strokeStyle = '#f2cd5a';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([10, 7]);
+      ctx.beginPath();
+      ctx.roundRect(b.x + offsetX, b.y + offsetY, b.width, b.height, 24);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      const labelW = Math.max(82, grp.name.length * 8 + 24);
+      ctx.fillStyle = grp.color || '#f2cd5a';
+      ctx.strokeStyle = '#0b0b0e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(b.x + 14 + offsetX, b.y - 12 + offsetY, labelW, 24, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0b0b0e';
+      ctx.font = '900 11px Inter, sans-serif';
+      ctx.fillText(grp.name.toUpperCase(), b.x + 24 + offsetX, b.y + 4 + offsetY);
+    });
+
+    state.groupLinks.forEach(link => {
+      const b1 = getGroupBounds(link.fromGroup);
+      const b2 = getGroupBounds(link.toGroup);
+      if (!b1 || !b2) return;
+      const x1 = b1.cx + offsetX, y1 = b1.cy + offsetY;
+      const x2 = b2.cx + offsetX, y2 = b2.cy + offsetY;
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const px = -Math.sin(angle) * 5, py = Math.cos(angle) * 5;
+
+      ctx.strokeStyle = '#f2cd5a';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x1 + px, y1 + py); ctx.lineTo(x2 + px, y2 + py); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x1 - px, y1 - py); ctx.lineTo(x2 - px, y2 - py); ctx.stroke();
+    });
+  }
+
+  // 3. Curved Node Connections
+  state.connections.forEach(conn => {
+    const fromNode = state.nodes.find(n => n.id === conn.from);
+    const toNode = state.nodes.find(n => n.id === conn.to);
+    if (!fromNode || !toNode) return;
+
+    const fromEl = document.querySelector(`.task-node[data-id="${conn.from}"]`);
+    const toEl = document.querySelector(`.task-node[data-id="${conn.to}"]`);
+    const x1 = fromNode.x + (fromEl ? fromEl.offsetWidth / 2 : 100) + offsetX;
+    const y1 = fromNode.y + (fromEl ? fromEl.offsetHeight / 2 : 42) + offsetY;
+    const x2 = toNode.x + (toEl ? toEl.offsetWidth / 2 : 100) + offsetX;
+    const y2 = toNode.y + (toEl ? toEl.offsetHeight / 2 : 42) + offsetY;
+    const dx = Math.abs(x2 - x1) * 0.35;
+
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2);
+    ctx.stroke();
+  });
+
+  // 4. Task Node Cards
+  state.nodes.forEach((node, idx) => {
+    const el = document.querySelector(`.task-node[data-id="${node.id}"]`);
+    const w = el ? el.offsetWidth : 210;
+    const h = el ? el.offsetHeight : 86;
+    const nx = node.x + offsetX;
+    const ny = node.y + offsetY;
+
+    // Hard shadow
+    ctx.fillStyle = '#0b0b0e';
+    ctx.beginPath();
+    ctx.roundRect(nx + 4, ny + 4, w, h, 13);
+    ctx.fill();
+
+    // Card surface
+    ctx.fillStyle = cardBg;
+    ctx.strokeStyle = node.done ? '#16a34a' : node.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(nx, ny, w, h, 13);
+    ctx.fill();
+    ctx.stroke();
+
+    // Number pill
+    ctx.fillStyle = node.done ? '#16a34a' : node.color;
+    ctx.beginPath();
+    ctx.roundRect(nx + 12, ny + 10, 32, 18, 9);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 11px Inter, sans-serif';
+    ctx.fillText(`#${idx + 1}`, nx + 19, ny + 23);
+
+    // Status pill
+    ctx.fillStyle = node.done ? '#4ade80' : '#f87171';
+    ctx.font = '900 10px Inter, sans-serif';
+    ctx.fillText(node.done ? 'DONE' : 'TODO', nx + w - 42, ny + 23);
+
+    // Title
+    ctx.fillStyle = textColor;
+    ctx.font = '700 14px Inter, sans-serif';
+    ctx.fillText(truncateText(ctx, node.title, w - 24), nx + 12, ny + 54);
+  });
+
+  // 5. Watermark Footer
+  ctx.fillStyle = isDark ? 'rgba(255,255,255,0.65)' : 'rgba(11,11,14,0.7)';
+  ctx.font = '800 13px Inter, sans-serif';
+  ctx.fillText(`VISUAL MASTER MAP • ${state.nodes.length} NODES • ${new Date().toLocaleDateString()}`, 28, height - 24);
+
+  const link = document.createElement('a');
+  link.download = `visual-master-map-${Date.now()}.png`;
+  link.href = offCanvas.toDataURL('image/png');
+  link.click();
 }
 
 function truncateText(ctx, text, maxWidth) {
@@ -153,7 +334,7 @@ function renderStorySnapshot(ctx, canvas) {
   if (doneNodes.length === 0) {
     ctx.fillStyle = '#71717a';
     ctx.font = '600 14px Inter, sans-serif';
-    ctx.fillText('No tasks checked off yet.', 74, cursorY);
+    ctx.fillText('No task checked off yet.', 74, cursorY);
     cursorY += 28;
   } else {
     const showDone = doneNodes.slice(0, 5);
@@ -181,7 +362,7 @@ function renderStorySnapshot(ctx, canvas) {
   if (pendingNodes.length === 0) {
     ctx.fillStyle = '#4ade80';
     ctx.font = '700 14px Inter, sans-serif';
-    ctx.fillText('All tasks cleared! 100% complete.', 74, cursorY);
+    ctx.fillText('All cleared! 100% complete.', 74, cursorY);
   } else {
     const showPending = pendingNodes.slice(0, 5);
     showPending.forEach(node => {

@@ -8,6 +8,8 @@ import {
   expandWorkspace,
   contractWorkspace,
   kickEverythingOutOfGroups,
+  moveNodesByDelta,
+  moveGroupByDelta,
   reorderNodesLayout,
   deleteNodeAndBridge,
   connectNodeIds,
@@ -22,6 +24,7 @@ import {
   linkGroupsDoubleLine
 } from './canvas.js';
 import { playSequence, pauseSequence } from './animator.js';
+import { downloadFullCanvasMapPNG } from './share.js';
 
 const WORD_NUMS = {
   one: 1, won: 1, two: 2, to: 2, too: 2, three: 3, four: 4, for: 4, five: 5,
@@ -197,6 +200,7 @@ function normalizeSpokenNumbers(text) {
   let out = text.toLowerCase()
     .replace(/\b(please|kindly|can you|could you|just|hey|uh|um|like)\b/g, ' ')
     .replace(/\b(to|into|in|inside|with)\s+group\b/g, ' PREP_GROUP')
+    .replace(/\bmove\s+to\s+(the\s+)?(left|right|up|down)\b/g, 'move $2')
     .replace(/(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:to|through)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)/g, '$1 RANGE_TO $2');
 
   Object.entries(WORD_NUMS).forEach(([word, num]) => {
@@ -410,24 +414,101 @@ function parseStagedTaskPayload(rawAfterCreate) {
   return { items, targetGroupId };
 }
 
+// Parse spatial movement commands:
+// e.g. "move banana down 10 steps", "move banana down a little bit", "move group 5 right far away"
+function parseMoveCommand(normalized) {
+  const moveMatch = normalized.match(/\bmove\s+(.+)$/);
+  if (!moveMatch) return null;
+
+  let body = moveMatch[1].trim();
+  let dir = null;
+
+  if (/\b(up|upward|upwards|above|top)\b/.test(body)) dir = 'up';
+  else if (/\b(down|downward|downwards|below|bottom)\b/.test(body)) dir = 'down';
+  else if (/\b(left|leftward|leftwards)\b/.test(body)) dir = 'left';
+  else if (/\b(right|rightward|rightwards)\b/.test(body)) dir = 'right';
+
+  if (!dir) return null;
+
+  // Determine distance magnitude in pixels
+  let pixels = 140; // default medium move
+  const stepsMatch = body.match(/\b(\d+)\s*(?:step|steps|unit|units|block|blocks)\b/);
+  if (stepsMatch) {
+    pixels = Math.max(20, parseInt(stepsMatch[1], 10) * 22);
+  } else if (/\b(a\s+little(\s+bit)?|little(\s+bit)?|slightly|tiny\s+bit)\b/.test(body)) {
+    pixels = 45; // 1-2 units
+  } else if (/\b(a\s+bit|bit)\b/.test(body)) {
+    pixels = 105;
+  } else if (/\b(far(\s+away)?|way\s+out|a\s+lot|much)\b/.test(body)) {
+    pixels = 340;
+  }
+
+  // Strip direction and distance modifiers to isolate the target task or group
+  const targetStr = body
+    .replace(/\b(\d+)\s*(?:step|steps|unit|units|block|blocks)\b/g, ' ')
+    .replace(/\b(a\s+little(\s+bit)?|little(\s+bit)?|slightly|tiny\s+bit|a\s+bit|bit|far(\s+away)?|way\s+out|a\s+lot|much)\b/g, ' ')
+    .replace(/\b(up|upward|upwards|above|top|down|downward|downwards|below|bottom|left|leftward|leftwards|right|rightward|rightwards|to|the|by)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!targetStr) return null;
+
+  const dx = dir === 'right' ? pixels : dir === 'left' ? -pixels : 0;
+  const dy = dir === 'down' ? pixels : dir === 'up' ? -pixels : 0;
+
+  return { targetStr, dx, dy, dir, pixels };
+}
+
 function handleCanvasControlCommands(normalized) {
   const vcreateModal = document.getElementById('voice-create-modal');
   const isQuickCreateOpen = vcreateModal && !vcreateModal.classList.contains('hidden');
 
-  // 0. APPROVE / DENY FOR "SPEAK TO CREATE" STAGING FLOWCHART
+  // 0. APPROVE / DENY FOR CREATION BAR STAGING
   if (/\b(approve|approved|confirm|accept|create it|build it|haan|yes)\b/.test(normalized) && !/\bcreate\s+task/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:sc-approve', 1300)) return true;
-    window._approveSpeakCreate?.();
+    window._approveCreationBar?.();
     return true;
   }
 
   if (/\b(deny|denied|cancel|reject|discard|nahi)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:sc-deny', 1300)) return true;
-    window._denySpeakCreate?.();
+    window._denyCreationBar?.();
     return true;
   }
 
-  // 1. EXPAND / CONTRACT / KICK EVERYTHING OUT
+  // 1. CLOSE GUIDE ("close guide", "hide guide", "guide band karo")
+  if (/\b(close guide|hide guide|close voice guide|close command guide|guide band karo)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:close-guide', 1300)) return true;
+    document.getElementById('voice-vocab-drawer')?.classList.add('hidden');
+    document.getElementById('tutorial-popup')?.classList.add('hidden');
+    const arrow = document.getElementById('vocab-arrow');
+    if (arrow) arrow.innerHTML = '&#9652;';
+    return true;
+  }
+
+  // 2. SPATIAL MOVE COMMANDS ("move banana down 10 steps", "move group 5 right far away")
+  const moveCmd = parseMoveCommand(normalized);
+  if (moveCmd) {
+    const key = `cmd:move:${moveCmd.targetStr}:${moveCmd.dir}:${moveCmd.pixels}`;
+    if (!shouldExecuteDeduplicated(key, 1200)) return true;
+
+    const grpMatch = moveCmd.targetStr.match(/^group\s+(.+)$/);
+    if (grpMatch) {
+      const grp = findGroupByToken(grpMatch[1]);
+      if (grp && !grp._virtual) {
+        moveGroupByDelta(grp.id, moveCmd.dx, moveCmd.dy);
+      }
+      return true;
+    }
+
+    const targets = resolveOrderedTargetIndices(moveCmd.targetStr);
+    if (targets.length > 0) {
+      moveNodesByDelta(targets, moveCmd.dx, moveCmd.dy);
+      return true;
+    }
+  }
+
+  // 3. EXPAND / CONTRACT / KICK EVERYTHING OUT
   if (/\b(expand|spread out|expand workspace|expand all|expand groups)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:expand', 1400)) return true;
     expandWorkspace();
@@ -446,11 +527,11 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 2. CREATE TASK / SPEAK TO CREATE FLOWCHART STAGING
+  // 4. CREATE TASK / CREATION BAR STAGING
   if (/^(?:create|make|banao)\s+(?:a\s+|an\s+|the\s+|new\s+)?(?:task|tasks|node)?$/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:open-vcreate', 1500)) return true;
-    window._setHudVisible?.(true);
-    window._openSpeakCreateDrawer?.();
+    window._showSoloPanel?.('creation');
+    window._openCreationBar?.();
     vcreateModal?.classList.remove('hidden');
     return true;
   }
@@ -459,9 +540,9 @@ function handleCanvasControlCommands(normalized) {
   if (createWithPayloadMatch && !/^group\b/.test(createWithPayloadMatch[1])) {
     const { items, targetGroupId } = parseStagedTaskPayload(createWithPayloadMatch[1]);
     if (items.length > 0 && shouldExecuteDeduplicated(`cmd:stage:${items.join(',')}:${targetGroupId}`, 1500)) {
-      window._setHudVisible?.(true);
+      window._showSoloPanel?.('creation');
       vcreateModal?.classList.add('hidden');
-      window._stageSpeakCreateTasks?.(items, targetGroupId, normalized);
+      window._stageCreationBarTasks?.(items, targetGroupId, normalized);
     }
     return true;
   }
@@ -470,19 +551,19 @@ function handleCanvasControlCommands(normalized) {
     const { items, targetGroupId } = parseStagedTaskPayload(normalized);
     if (items.length > 0 && shouldExecuteDeduplicated(`cmd:modal-stage:${items.join(',')}`, 1500)) {
       vcreateModal.classList.add('hidden');
-      window._stageSpeakCreateTasks?.(items, targetGroupId, normalized);
+      window._stageCreationBarTasks?.(items, targetGroupId, normalized);
       return true;
     }
   }
 
-  // 3. TURN OFF MIC
+  // 5. TURN OFF MIC
   if (/\b(turn off mic|mic off|stop listening|mic band karo|disable mic|close mic)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:mic-off', 1500)) return true;
     stopVoiceMic();
     return true;
   }
 
-  // 4. SHOW / HIDE ALL CONTROLS
+  // 6. GRANULAR SOLO PANEL REVEALS & GLOBAL CONTROLS TOGGLE
   if (/\b(hide (all )?controls|controls chupao|controls band karo)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:hud-hide', 1400)) return true;
     window._setHudVisible?.(false);
@@ -494,13 +575,73 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 5. RENAME GROUP OR RENAME TASK
+  // Solo: Show Voice Control only
+  if (/\b(show voice control|open voice control|show mic control)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:solo-voice', 1400)) return true;
+    window._showSoloPanel?.('voice');
+    return true;
+  }
+
+  // Solo: Show Toolbar only
+  if (/\b(show toolbar|open toolbar|show side toolbar|show sidebar)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:solo-toolbar', 1400)) return true;
+    window._showSoloPanel?.('toolbar');
+    return true;
+  }
+
+  // Solo: Show Focus Timer only
+  if (/\b(show focus timer|open focus timer|show timer|show pomodoro)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:solo-timer', 1400)) return true;
+    window._showSoloPanel?.('timer');
+    return true;
+  }
+
+  // Solo: Show Creation Bar only
+  if (/\b(show creation bar|open creation bar)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:solo-creation', 1400)) return true;
+    window._showSoloPanel?.('creation');
+    window._openCreationBar?.();
+    return true;
+  }
+  if (/\b(close creation bar|hide creation bar|minimize creation bar)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:close-creation', 1400)) return true;
+    document.getElementById('creation-bar-widget')?.classList.add('collapsed');
+    return true;
+  }
+
+  // 7. PROGRESS BAR & FILTERED VIEWS (USES SOLO REVEAL SO ONLY PROGRESS BAR OPENS IF HUD WAS HIDDEN)
+  const progressWidget = document.getElementById('progress-widget');
+  if (/\b(progression bar band karo|progress bar band karo|turn off (the )?progress(ion)? bar|hide progress(ion)?( bar)?|close progress(ion)?( bar)?)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:progress-close')) return true;
+    progressWidget?.classList.remove('expanded');
+    return true;
+  }
+  if (/\b(done wale dikhao|show (all )?(which are |that are )?done|need to see (the )?done|show completed)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:progress-done')) return true;
+    window._showSoloPanel?.('progress');
+    window._openProgressWithFilter?.('done');
+    return true;
+  }
+  if (/\b(to\s*do dikhao|todo dikhao|jo nahi hue|jo nahi hua|remaining dikhao|pending dikhao|show (all )?(to\s*do|todo|pending|remaining|not done))\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:progress-todo')) return true;
+    window._showSoloPanel?.('progress');
+    window._openProgressWithFilter?.('todo');
+    return true;
+  }
+  if (/\b(show (the )?progress(ion)?( bar)?|open (the )?progress(ion)?( bar)?|progress dikhao)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:progress-open')) return true;
+    window._showSoloPanel?.('progress');
+    window._openProgressWithFilter?.('all');
+    return true;
+  }
+
+  // 8. RENAME GROUP OR RENAME TASK
   const renameGroupDirectMatch = normalized.match(/\brename\s+(?:the\s+)?group\s+(\d+)\s+(?:to|as)\s+(.+)$/);
   if (renameGroupDirectMatch) {
     const gId = parseInt(renameGroupDirectMatch[1], 10);
     const newName = renameGroupDirectMatch[2].trim();
     if (!shouldExecuteDeduplicated(`cmd:rename-grp:${gId}:${newName}`, 1600)) return true;
-    window._setHudVisible?.(true);
+    window._showSoloPanel?.('toolbar');
     renameGroup(gId, newName);
     return true;
   }
@@ -510,7 +651,7 @@ function handleCanvasControlCommands(normalized) {
       ? parseInt(renameGroupFocusMatch[1], 10)
       : (state.selectedGroupId || state.groups[state.groups.length - 1]?.id);
     if (gId && shouldExecuteDeduplicated(`cmd:rename-grp-focus:${gId}`, 1600)) {
-      window._setHudVisible?.(true);
+      window._showSoloPanel?.('toolbar');
       renameGroup(gId, null);
     }
     return true;
@@ -533,7 +674,7 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 6. GROUP COMMANDS
+  // 9. GROUP COMMANDS
   if (/\b(don'?t show groups|do not show groups|hide groups|groups chupao|hide group outlines)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:groups-hide', 1400)) return true;
     state.showGroupVisuals = false;
@@ -615,13 +756,13 @@ function handleCanvasControlCommands(normalized) {
   if (addGroupMatch) {
     const reqNum = addGroupMatch[1] ? parseInt(addGroupMatch[1], 10) : null;
     if (!shouldExecuteDeduplicated(`cmd:add-grp:${reqNum || 'next'}`, 1400)) return true;
-    window._setHudVisible?.(true);
+    window._showSoloPanel?.('toolbar');
     state.showGroupVisuals = true;
     createNewGroup(reqNum);
     return true;
   }
 
-  // 7. SWITCH PALETTE / COLOR
+  // 10. SWITCH PALETTE / COLOR
   const colorNumMatch = normalized.match(/\b(?:switch\s+to\s+|change\s+to\s+|set\s+|select\s+)?(?:the\s+)?(?:color|colour|palette|theme)\s+(\d+)\b/);
   if (colorNumMatch) {
     const idx = parseInt(colorNumMatch[1], 10) - 1;
@@ -641,20 +782,7 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 8. SHOW / CLOSE SPEAK TO CREATE DRAWER
-  if (/\b(close speak to create|hide speak to create|remove speak to create)\b/.test(normalized)) {
-    if (!shouldExecuteDeduplicated('cmd:sc-close', 1400)) return true;
-    document.getElementById('speak-create-widget')?.classList.add('collapsed');
-    return true;
-  }
-  if (/\b(open speak to create|show speak to create)\b/.test(normalized)) {
-    if (!shouldExecuteDeduplicated('cmd:sc-open', 1400)) return true;
-    window._setHudVisible?.(true);
-    window._openSpeakCreateDrawer?.();
-    return true;
-  }
-
-  // 9. DELETE TASK BY VOICE
+  // 11. DELETE TASK BY VOICE
   const deleteMatch = normalized.match(/\b(?:delete|remove)\s+(?:the\s+)?(.+)$/);
   if (deleteMatch) {
     const targets = resolveOrderedTargetIndices(deleteMatch[1]);
@@ -667,7 +795,7 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 10. DISCONNECT / CONNECT NODES
+  // 12. DISCONNECT / CONNECT NODES
   if (/\b(disconnect all|unlink all|clear all connections|remove all lines)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:disconnect-all', 1600)) return true;
     disconnectAllConnections();
@@ -706,7 +834,7 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 11. ZOOM IN & ZOOM OUT
+  // 13. ZOOM IN & ZOOM OUT
   if (/\b(zoom out|zoom back|reset zoom|normal zoom)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:zoom-out', 1400)) return true;
     zoomOutRestore();
@@ -726,52 +854,26 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 12. PROGRESS BAR & FILTERS
-  const progressWidget = document.getElementById('progress-widget');
-  if (/\b(progression bar band karo|progress bar band karo|turn off (the )?progress(ion)? bar|hide progress(ion)?( bar)?|close progress(ion)?( bar)?)\b/.test(normalized)) {
-    if (!shouldExecuteDeduplicated('cmd:progress-close')) return true;
-    progressWidget?.classList.remove('expanded');
-    return true;
-  }
-  if (/\b(done wale dikhao|show (all )?(which are |that are )?done|need to see (the )?done|show completed)\b/.test(normalized)) {
-    if (!shouldExecuteDeduplicated('cmd:progress-done')) return true;
-    window._setHudVisible?.(true);
-    window._openProgressWithFilter?.('done');
-    return true;
-  }
-  if (/\b(to\s*do dikhao|todo dikhao|jo nahi hue|jo nahi hua|remaining dikhao|pending dikhao|show (all )?(to\s*do|todo|pending|remaining|not done))\b/.test(normalized)) {
-    if (!shouldExecuteDeduplicated('cmd:progress-todo')) return true;
-    window._setHudVisible?.(true);
-    window._openProgressWithFilter?.('todo');
-    return true;
-  }
-  if (/\b(show (the )?progress(ion)?( bar)?|open (the )?progress(ion)?( bar)?|progress dikhao)\b/.test(normalized)) {
-    if (!shouldExecuteDeduplicated('cmd:progress-open')) return true;
-    window._setHudVisible?.(true);
-    window._openProgressWithFilter?.('all');
-    return true;
-  }
-
-  // 13. POMODORO TIMER
+  // 14. POMODORO TIMER
   const timerMinsMatch = normalized.match(/\b(?:timer chalao|start (?:the )?(?:timer|pomodoro|focus))\s+(?:for\s+)?(\d+)\s*(?:min|mins|minute|minutes)?\b/);
   if (timerMinsMatch) {
     const mins = parseInt(timerMinsMatch[1], 10);
     if (!shouldExecuteDeduplicated(`cmd:timer-mins:${mins}`, 1500)) return true;
-    window._setHudVisible?.(true);
+    window._showSoloPanel?.('timer');
     const presetBtn = document.querySelector(`.pomo-preset-btn[data-mins="${mins}"]`);
     if (presetBtn) presetBtn.click();
     const startBtn = document.getElementById('pomo-start-btn');
     if (startBtn && startBtn.textContent === 'Start') startBtn.click();
     return true;
   }
-  if (/\b(timer chalao|start (the )?(timer|pomodoro|focus)|resume (the )?(timer|pomodoro|focus))\b/.test(normalized)) {
+  if (/\b(timer chalao|start (?:the )?(?:timer|pomodoro|focus)|resume (?:the )?(?:timer|pomodoro|focus))\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:timer-start')) return true;
-    window._setHudVisible?.(true);
+    window._showSoloPanel?.('timer');
     const startBtn = document.getElementById('pomo-start-btn');
     if (startBtn && startBtn.textContent === 'Start') startBtn.click();
     return true;
   }
-  if (/\b(timer roko|timer band karo|pause (the )?(timer|pomodoro|focus)|stop (the )?(timer|pomodoro|focus))\b/.test(normalized)) {
+  if (/\b(timer roko|timer band karo|pause (?:the )?(?:timer|pomodoro|focus)|stop (?:the )?(?:timer|pomodoro|focus))\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:timer-pause')) return true;
     const startBtn = document.getElementById('pomo-start-btn');
     if (startBtn && startBtn.textContent === 'Pause') startBtn.click();
@@ -783,29 +885,37 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 14. SHARE & CLOSE SHARE
+  // 15. SHARE, DOWNLOAD RESULT, DOWNLOAD FULL MAP, AND CLOSE SHARE
   if (/\b(close share|close the share|share band karo|hide share)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:share-close', 1400)) return true;
     document.getElementById('share-modal')?.classList.add('hidden');
     return true;
   }
-  if (/\bshare\s+and\s+download\b/.test(normalized)) {
+
+  // "map" / "download map" / "export map" -> downloads full-screen PNG of the visual canvas & lines
+  if (/^(?:download\s+|export\s+|save\s+)?map$/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:share-map', 2000)) return true;
+    downloadFullCanvasMapPNG();
+    return true;
+  }
+
+  // "download result" / "share and download" -> downloads the 9:16 progress result PNG
+  if (/\b(download result|save result|export result|share\s+and\s+download)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:share-download', 2200)) return true;
-    window._setHudVisible?.(true);
     document.getElementById('open-share-btn')?.click();
     setTimeout(() => {
       document.getElementById('share-download-btn')?.click();
-    }, 250);
+    }, 220);
     return true;
   }
+
   if (/^(open\s+)?share(\s+modal|\s+card|\s+progress)?$/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:share-open', 1800)) return true;
-    window._setHudVisible?.(true);
     document.getElementById('open-share-btn')?.click();
     return true;
   }
 
-  // 15. ANIMATION & REORDER
+  // 16. ANIMATION & REORDER
   if (/\b(start|play)\s+(the\s+)?animation\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:anim-play')) return true;
     playSequence();

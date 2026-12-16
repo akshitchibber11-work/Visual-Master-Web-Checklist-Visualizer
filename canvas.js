@@ -95,6 +95,33 @@ export function applyTransform(smooth = false) {
   viewport.style.backgroundSize = `${24 * scale}px ${24 * scale}px, ${96 * scale}px ${96 * scale}px, ${96 * scale}px ${96 * scale}px`;
 }
 
+// --- VOICE SPATIAL MOVEMENT (TASKS & GROUPS) ---
+export function moveNodesByDelta(nodeIndices, dx, dy) {
+  if (!nodeIndices || nodeIndices.length === 0) return false;
+  nodeIndices.forEach(idx => {
+    const node = state.nodes[idx];
+    if (node) {
+      node.x = Math.round(node.x + dx);
+      node.y = Math.round(node.y + dy);
+    }
+  });
+  renderCanvas();
+  setTimeout(renderConnections, 420);
+  return true;
+}
+
+export function moveGroupByDelta(groupId, dx, dy) {
+  const grpNodes = state.nodes.filter(n => n.groupId === groupId);
+  if (grpNodes.length === 0) return false;
+  grpNodes.forEach(node => {
+    node.x = Math.round(node.x + dx);
+    node.y = Math.round(node.y + dy);
+  });
+  renderCanvas();
+  setTimeout(renderConnections, 420);
+  return true;
+}
+
 // --- EXPAND & CONTRACT SPATIAL ENGINE ---
 export function expandWorkspace() {
   if (state.nodes.length === 0) return;
@@ -110,7 +137,6 @@ export function expandWorkspace() {
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;
 
-  // Spread every node outward from the workspace centroid by ~1.55x + block padding
   state.nodes.forEach(node => {
     const vx = node.x - cx;
     const vy = node.y - cy;
@@ -121,7 +147,6 @@ export function expandWorkspace() {
     node.y = Math.round(cy + vy * 1.45 + pushY);
   });
 
-  // Simultaneously zoom out camera so the expanded layout stays framed in view
   const newScale = Math.max(0.45, Math.min(0.82, state.view.scale * 0.78));
   state.view.scale = newScale;
   state.view.panX = window.innerWidth / 2 - (cx + 95) * newScale;
@@ -135,14 +160,12 @@ export function expandWorkspace() {
 export function contractWorkspace() {
   if (state.nodes.length === 0) return;
 
-  // Pack groups and unassigned tasks tightly together near the center of the screen
   const startX = 320;
   let cursorX = startX;
   let cursorY = 140;
   let rowMaxH = 0;
   const maxRowWidth = Math.max(760, window.innerWidth - 560);
 
-  // 1. Pack each Group tightly as a compact cluster
   state.groups.forEach(grp => {
     const grpNodes = state.nodes.filter(n => n.groupId === grp.id);
     if (grpNodes.length === 0) return;
@@ -171,7 +194,6 @@ export function contractWorkspace() {
     if (boxH > rowMaxH) rowMaxH = boxH;
   });
 
-  // 2. Pack unassigned tasks right beside/below the groups
   const looseNodes = state.nodes.filter(n => !n.groupId);
   if (looseNodes.length > 0) {
     if (cursorX > startX + maxRowWidth * 0.65) {
@@ -187,7 +209,6 @@ export function contractWorkspace() {
     });
   }
 
-  // Smoothly frame the contracted cluster
   state.view.scale = 0.95;
   state.view.panX = 0;
   state.view.panY = 0;
@@ -934,7 +955,6 @@ export function renderConnections() {
   svgLayer.innerHTML = '';
   const defaultLineColor = getContrastIsDark(state.bgColor) ? '#00e5ff' : '#0b0b0e';
 
-  // Remove existing interactive group drag pills before re-rendering
   document.querySelectorAll('.group-drag-handle').forEach(el => el.remove());
 
   if (state.showGroupVisuals) {
@@ -955,7 +975,6 @@ export function renderConnections() {
       rect.setAttribute('stroke-dasharray', '10 7');
       svgLayer.appendChild(rect);
 
-      // Interactive HTML Group Header Pill so grabbing "GROUP 11" drags the entire group & all tasks inside it
       const handleEl = document.createElement('div');
       handleEl.className = 'group-drag-handle';
       handleEl.style.left = `${b.x + 14}px`;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Visual Master â€” Control Everything With Your Voice</title>
+  <title>Visual Master — Control Everything With Your Voice</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -49,23 +49,23 @@
     <span id="master-hud-arrow">&#9662;</span>
   </button>
 
-  <!-- CENTER POP-UP: VOICE QUICK-CREATE PROMPT (TRIGGERS ON "CREATE TASK") -->
+  <!-- CENTER POP-UP: VOICE QUICK-CREATE PROMPT -->
   <div id="voice-create-modal" class="modal-backdrop hidden">
     <div class="wizard-card quick-create-box">
       <div class="wizard-top-bar">
-        <span class="wizard-badge">&#127908; VOICE TASK CREATOR</span>
+        <span class="wizard-badge">&#127908; CREATION BAR STAGING</span>
         <button id="vcreate-close-btn" class="icon-close-btn" title="Close">&times;</button>
       </div>
       <h2>Speak Your Task Sequence</h2>
       <p class="wizard-sub">
-        Say a single task or chain several togetherâ€”e.g. <strong>"Banana"</strong>, <strong>"Buy milk and workout"</strong>, or <strong>"Revise physics inside group 2"</strong>.
+        Say a single task or chain several together—e.g. <strong>"Banana"</strong>, <strong>"Buy milk and workout"</strong>, or <strong>"Revise physics inside group 2"</strong>.
       </p>
       <div class="vcreate-live-strip">
         <span class="mic-dot live"></span>
         <span id="vcreate-live-status">Listening for task name...</span>
       </div>
       <div class="vcreate-preview-note">
-        Your spoken flowchart appears in <strong>Speak to Create</strong> at the bottom-right. Say <strong>"Approve"</strong> to build or <strong>"Deny"</strong> to clear.
+        Your spoken flowchart appears in the <strong>Creation Bar</strong> at the bottom-right. Say <strong>"Approve"</strong> to build or <strong>"Deny"</strong> to cancel.
       </div>
     </div>
   </div>
@@ -79,11 +79,11 @@
       </div>
       <h2>Control Everything Hands-Free</h2>
       <p class="wizard-sub">
-        Say <strong>"Create task banana"</strong>, <strong>"Create task workout inside group 1"</strong>, then say <strong>"Approve"</strong> or <strong>"Deny"</strong> without touching your mouse.
+        Say <strong>"Create task banana"</strong>, <strong>"Move banana down a little bit"</strong>, <strong>"Show progress bar"</strong>, or <strong>"Share"</strong> + <strong>"Map"</strong> without touching your mouse.
       </p>
       <div class="privacy-notice-card">
         <div class="privacy-title">&#128274; Session-Only Privacy</div>
-        <p>Your microphone is completely optional and toggled by you anytime. Voice recognition runs live in your browser for <strong>this session only</strong>â€”audio is not recorded, stored, or sent to any external server.</p>
+        <p>Your microphone is completely optional and toggled by you anytime. Voice recognition runs live in your browser for <strong>this session only</strong>—audio is not recorded, stored, or sent to any external server.</p>
       </div>
       <div class="wizard-footer dual">
         <button id="mic-disc-skip" class="wizard-ghost-btn">Continue Without Mic</button>
@@ -100,23 +100,23 @@
         <button id="tut-close-btn" class="icon-close-btn" title="Close">&times;</button>
       </div>
       <h2>Master Your Canvas in 15 Seconds</h2>
-      <p class="wizard-sub">Say <b>"Show controls"</b> / <b>"Hide controls"</b> or click the top-center pill anytime:</p>
+      <p class="wizard-sub">Say <b>"Hide controls"</b> then reveal single panels like <b>"Show progress bar"</b> or <b>"Show focus timer"</b>:</p>
       <div class="tut-steps-list">
         <div class="tut-step-row">
           <span class="tut-num" style="background:#f2cd5a; color:#0b0b0e;">1</span>
-          <div><strong>Speak to Create + Approve / Deny:</strong> Say <i>"Create task"</i> or <i>"Create task banana and workout"</i>. A flowchart preview opens in <b>Speak to Create</b>â€”say <i>"Approve"</i> to spawn it or <i>"Deny"</i> to clear and re-speak.</div>
+          <div><strong>Creation Bar + Approve / Deny:</strong> Say <i>"Create task banana"</i>. The <b>Creation Bar</b> opens with a flowchart preview—say <i>"Approve"</i> to build (it auto-minimizes after) or <i>"Deny"</i> to clear.</div>
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#4ade80; color:#0b0b0e;">2</span>
-          <div><strong>Groups &amp; Group Creation:</strong> Say <i>"Add group"</i>, <i>"Create task maths inside group 1"</i>, <i>"Add task 1, 2, 3 to group 2"</i>, or <i>"Connect group 1 to group 2"</i>.</div>
+          <div><strong>Hands-Free Spatial Move:</strong> Say <i>"Move banana down 10 steps"</i>, <i>"Move banana down a little bit"</i>, or <i>"Move group 5 right far away"</i> to position nodes &amp; groups by voice.</div>
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#ee6e78; color:#fff;">3</span>
-          <div><strong>+ Add Link &amp; Smart Trashcan:</strong> Click <b>&#9662;</b> on a Link node to paste URLs, or click <b>&#128465;</b> in the sidebar to delete and auto-bridge to the next node.</div>
+          <div><strong>Solo Panel Reveals:</strong> After <i>"Hide controls"</i>, say <i>"Show progress bar"</i>, <i>"Show voice control"</i>, <i>"Show toolbar"</i>, or <i>"Show focus timer"</i> to open just that panel.</div>
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#00e5ff; color:#0b0b0e;">4</span>
-          <div><strong>Voice UI Shortcuts:</strong> Say <i>"Done wale dikhao"</i>, <i>"To-do dikhao"</i>, <i>"Timer chalao"</i>, <i>"Share and download"</i>, and <i>"Close share"</i>.</div>
+          <div><strong>Export Progress Result or Full Map PNG:</strong> Say <i>"Share"</i> then <i>"Download result"</i> for your 9:16 story card, or say <i>"Map"</i> to export a full-screen PNG of your entire canvas map.</div>
         </div>
       </div>
       <div class="wizard-footer">
@@ -155,30 +155,31 @@
     </div>
   </div>
 
-  <!-- 9:16 SHARE MODAL -->
+  <!-- 9:16 SHARE & FULL MAP PNG MODAL -->
   <div id="share-modal" class="modal-backdrop hidden">
     <div class="wizard-card share-card-box">
       <div class="wizard-top-bar">
-        <span class="wizard-badge">&#128241; 9:16 STORY SNAPSHOT</span>
+        <span class="wizard-badge">&#128241; EXPORT RESULT OR FULL MAP</span>
         <button id="share-close-btn" class="icon-close-btn" title="Close">&times;</button>
       </div>
-      <h2>Share Your Progress</h2>
-      <p class="wizard-sub">Formatted in 9:16 vertical ratio for Instagram Stories &amp; WhatsApp Status.</p>
+      <h2>Share &amp; Export</h2>
+      <p class="wizard-sub">Say <strong>"Download result"</strong> for your 9:16 story snapshot, or say <strong>"Map"</strong> for a full-screen PNG of your entire canvas.</p>
       <div class="share-canvas-wrap">
         <canvas id="share-preview-canvas" width="540" height="960"></canvas>
       </div>
-      <div class="wizard-footer dual">
-        <button id="share-copy-btn" class="wizard-ghost-btn">Copy Stats Text</button>
-        <button id="share-download-btn" class="wizard-primary-btn">Download 9:16 PNG &darr;</button>
+      <div class="wizard-footer tri">
+        <button id="share-copy-btn" class="wizard-ghost-btn">Copy Text</button>
+        <button id="share-map-btn" class="wizard-map-btn">&#128506;&#65039; Map PNG &darr;</button>
+        <button id="share-download-btn" class="wizard-primary-btn">Download Result &darr;</button>
       </div>
     </div>
   </div>
 
-  <!-- WORKSPACE HUD LAYER -->
+  <!-- WORKSPACE HUD LAYER (GRANULAR SOLO PANEL SUPPORT) -->
   <div id="workspace-hud" class="hud-hidden">
-    <header id="top-bar">
+    <header id="top-bar" class="hud-panel" data-panel="toolbar">
       <div class="guide-pill" id="guide-pill">
-        <span class="guide-step-chip" id="guide-chip">STEP 1/5</span>
+        <span class="guide-step-chip" id="guide-chip">STEP 1/6</span>
         <button id="guide-prev" title="Previous Tip">&lsaquo;</button>
         <span id="guide-text">Say <i>"Create task banana"</i> then <i>"Approve"</i> or <i>"Deny"</i>.</span>
         <button id="guide-next" title="Next Tip">&rsaquo;</button>
@@ -199,15 +200,15 @@
             <button class="topo-item" data-topo="triangle">&#9651; Triangle Pyramid</button>
           </div>
         </div>
-        <button class="pill-btn share-trigger-btn" id="open-share-btn" title="Generate 9:16 Shareable Story Image">&#8599; Share</button>
+        <button class="pill-btn share-trigger-btn" id="open-share-btn" title="Export 9:16 Result or Full Map PNG">&#8599; Share</button>
         <button class="pill-btn" id="open-wizard-btn" title="Quick Generate Task Sequence & Themes">&#9889; Quick Setup</button>
       </div>
     </header>
 
-    <aside id="left-panel">
+    <aside id="left-panel" class="hud-panel" data-panel="toolbar">
       <div class="brand-header">
         <span>VISUAL MASTER</span>
-        <span class="version-tag">v17.0</span>
+        <span class="version-tag">v18.0</span>
       </div>
       <div class="tool-row">
         <button class="tool-btn primary-tool" id="add-node-btn" title="Add Task">+ Task</button>
@@ -226,11 +227,11 @@
         </div>
         <input type="text" id="group-tasks-input" class="grp-tasks-input" placeholder="e.g. do maths, do English, do science" />
         <button id="group-add-tasks-btn" class="grp-apply-btn">Add to Group &rarr;</button>
-        <div class="grp-hint">Yellow dotted enclosure wraps each group.</div>
+        <div class="grp-hint">Drag group header pill or use voice Move!</div>
       </div>
 
       <div class="panel-section">
-        <div class="section-label">12 Studio Palettes (1â€“12)</div>
+        <div class="section-label">12 Studio Palettes (1–12)</div>
         <div class="palette-grid" id="palette-grid"></div>
         <div class="color-wheel-row">
           <span>Color Wheel</span>
@@ -243,37 +244,56 @@
       </div>
     </aside>
 
-    <!-- BOTTOM-LEFT VOICE MIC DOCK + EXPANDABLE VOCABULARY GUIDE DROPDOWN -->
-    <div id="voice-widget">
+    <!-- BOTTOM-LEFT VOICE MIC DOCK + EXPANDED VOICE COMMAND GUIDE -->
+    <div id="voice-widget" class="hud-panel" data-panel="voice">
       <div id="voice-vocab-drawer" class="voice-vocab-drawer hidden">
         <div class="vocab-header">
-          <span>&#128483;&#65039; COMPLETE VOICE COMMAND GUIDE</span>
+          <span>&#128483;&#65039; MASTER VOICE COMMAND MANUAL (SAY "CLOSE GUIDE" TO EXIT)</span>
           <button id="vocab-close-btn" class="vocab-close-btn">&times;</button>
         </div>
         <div class="vocab-scroll-list">
-          <div class="vocab-cat">SPEAK TO CREATE (FLOWCHART STAGING)</div>
-          <div class="vocab-row"><span class="v-phrase">"Create task"</span><span class="v-use">Opens center pop-up &amp; Speak to Create</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Create task banana and workout"</span><span class="v-use">Stages task flowchart for approval</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Create task maths inside group 1"</span><span class="v-use">Stages task inside target group</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Approve" / "Deny"</span><span class="v-use">Creates staged flowchart or cancels</span></div>
+          <div class="vocab-cat">1. SOLO UI PANEL REVEALS (WORKS EVEN WHEN CONTROLS ARE HIDDEN)</div>
+          <div class="vocab-row"><span class="v-phrase">"Hide controls" / "Show controls"</span><span class="v-use">Hides all panels or restores full HUD</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Show progress bar"</span><span class="v-use">Opens ONLY the top-right progress card</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Show voice control"</span><span class="v-use">Opens ONLY the bottom-left mic dock</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Show toolbar"</span><span class="v-use">Opens ONLY the left sidebar &amp; top bar</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Show focus timer"</span><span class="v-use">Opens ONLY the Pomodoro focus timer</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Show creation bar" / "Close creation bar"</span><span class="v-use">Opens or minimizes the Creation Bar</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Close guide"</span><span class="v-use">Closes this voice command guide</span></div>
 
-          <div class="vocab-cat">SPATIAL LAYOUT &amp; GROUPS</div><div class="vocab-row"><span class="v-phrase">"Expand" / "Contract"</span><span class="v-use">Spreads workspace &amp; zooms out, or packs tight</span></div><div class="vocab-row"><span class="v-phrase">"Kick everything out"</span><span class="v-use">Dissolves all groups, keeps all task nodes</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Add group" / "Add group 2"</span><span class="v-use">Creates a new group</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Add task 1, 2, 3, 4 to group 1"</span><span class="v-use">Moves existing task into group</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Connect group 1 to group 2"</span><span class="v-use">Links groups with double line</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Rename group 3 to Study"</span><span class="v-use">Renames group or task</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Zoom in on group 1" / "Zoom out"</span><span class="v-use">Focuses camera on group &amp; restores</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Don't show groups" / "Show groups"</span><span class="v-use">Hides/shows yellow group boxes</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Delete group 1" / "Delete group 1 with task"</span><span class="v-use">Deletes group only or with task</span></div>
+          <div class="vocab-cat">2. CREATION BAR (FLOWCHART STAGING)</div>
+          <div class="vocab-row"><span class="v-phrase">"Create task"</span><span class="v-use">Opens center pop-up &amp; Creation Bar</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Create task banana and workout"</span><span class="v-use">Stages multi-node flowchart preview</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Create task maths inside group 1"</span><span class="v-use">Stages task directly inside target group</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Approve" / "Deny"</span><span class="v-use">Builds flowchart &amp; minimizes bar, or clears</span></div>
 
-          <div class="vocab-cat">CONTROLS, COLORS &amp; ACTIONS</div>
-          <div class="vocab-row"><span class="v-phrase">"Hide controls" / "Show controls"</span><span class="v-use">Hides or shows all UI panels</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Switch to color 1..12" / "Switch to Jarvis"</span><span class="v-use">Changes canvas theme palette</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Delete 1" / "Delete task 5"</span><span class="v-use">Deletes node &amp; auto-bridges</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Connect 1, 4, and 6" / "Disconnect all"</span><span class="v-use">Wires or clears node lines</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Done wale dikhao" / "To-do dikhao"</span><span class="v-use">Filters Done or To-Do list</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Timer chalao" / "Share and download"</span><span class="v-use">Starts Pomodoro or exports PNG</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Everything done" / "Maths and bread done"</span><span class="v-use">Completes all or paired item</span></div>
+          <div class="vocab-cat">3. HANDS-FREE SPATIAL MOVEMENT (TASKS &amp; GROUPS)</div>
+          <div class="vocab-row"><span class="v-phrase">"Move banana down 10 steps"</span><span class="v-use">Moves node down by exact step count</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Move banana down a little bit"</span><span class="v-use">Nudges node 1–2 micro units (45px)</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Move task 2 left a bit"</span><span class="v-use">Shifts node medium distance (105px)</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Move group 5 right far away"</span><span class="v-use">Moves entire group enclosure far (340px)</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Expand" / "Contract"</span><span class="v-use">Spreads workspace + zooms out, or packs tight</span></div>
+
+          <div class="vocab-cat">4. GROUPS, RENAME &amp; GRAPH CONNECTIONS</div>
+          <div class="vocab-row"><span class="v-phrase">"Add group" / "Add group 2"</span><span class="v-use">Creates a new numbered group</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Add task 1, 2, 3, 4 to group 1"</span><span class="v-use">Moves existing tasks into target group</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Add tasks in all"</span><span class="v-use">Distributes loose tasks across all groups</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Connect group 1 to group 2"</span><span class="v-use">Links two groups with a double line</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Rename group 3 to Study" / "Rename task 2"</span><span class="v-use">Renames group or task inline</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Don't show groups" / "Show groups"</span><span class="v-use">Hides/shows yellow enclosures on canvas</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Delete group 1" / "Delete group 1 with task"</span><span class="v-use">Deletes group only, or group + tasks</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Kick everything out"</span><span class="v-use">Dissolves all groups, keeps tasks free</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Delete 1" / "Connect 1, 4, and 6" / "Disconnect all"</span><span class="v-use">Deletes node or wires/clears lines</span></div>
+
+          <div class="vocab-cat">5. SHARE, EXPORT MAP, PROGRESS &amp; COMPLETION</div>
+          <div class="vocab-row"><span class="v-phrase">"Share" / "Close share"</span><span class="v-use">Opens or closes export modal</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Download result" / "Share and download"</span><span class="v-use">Downloads 9:16 progress result PNG</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Map" / "Download map"</span><span class="v-use">Downloads full-screen PNG of entire map</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Done wale dikhao" / "To-do dikhao"</span><span class="v-use">Filters Done or To-Do list in progress bar</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Progression bar band karo"</span><span class="v-use">Collapses the progress bar</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Timer chalao" / "Start timer for 25 minutes"</span><span class="v-use">Starts Pomodoro focus countdown</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Switch to color 1..12" / "Zoom in on group 1" / "Zoom out"</span><span class="v-use">Switches theme or zooms camera</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Everything done" / "Maths and bread done" / "Turn off mic"</span><span class="v-use">Completes tasks or shuts off mic</span></div>
         </div>
       </div>
 
@@ -285,14 +305,14 @@
         <button id="mic-toggle-btn" class="mic-toggle-btn">Mic OFF</button>
       </div>
       <div id="mic-status-text" class="mic-status-text">Session-only &bull; No audio saved</div>
-      <button id="voice-vocab-toggle" class="voice-vocab-btn" title="View all supported voice commands & usage">
+      <button id="voice-vocab-toggle" class="voice-vocab-btn" title="View complete voice command guide">
         &#128214; Voice Words &amp; Usage <span id="vocab-arrow">&#9652;</span>
       </button>
       <div id="mic-transcript-pill" class="mic-transcript-pill hidden"></div>
     </div>
 
     <!-- TOP RIGHT GREEN PROGRESS WIDGET -->
-    <div id="progress-widget" class="collapsed">
+    <div id="progress-widget" class="collapsed hud-panel" data-panel="progress">
       <div id="wave-sheen"></div>
       <div class="progress-header" id="progress-toggle" title="Click to inspect progress & wave">
         <svg class="pie-svg" viewBox="0 0 44 44">
@@ -317,23 +337,23 @@
       </div>
     </div>
 
-    <!-- BOTTOM RIGHT: SPEAK TO CREATE FLOWCHART STAGING DRAWER -->
-    <div id="speak-create-widget" class="collapsed">
-      <div class="speak-create-header" id="speak-create-toggle" title="Open or close Speak to Create staging studio">
+    <!-- BOTTOM RIGHT: CREATION BAR (AUTO-MINIMIZES WHEN DONE) -->
+    <div id="creation-bar-widget" class="collapsed hud-panel" data-panel="creation">
+      <div class="creation-bar-header" id="creation-bar-toggle" title="Open or minimize Creation Bar">
         <div style="display:flex; align-items:center; gap:7px;">
           <span class="sc-dot"></span>
-          <span>SPEAK TO CREATE</span>
+          <span>CREATION BAR</span>
         </div>
-        <span class="sc-chevron" id="speak-create-chevron">&#9652;</span>
+        <span class="sc-chevron" id="creation-bar-chevron">&#9652;</span>
       </div>
 
-      <div class="speak-create-body" id="speak-create-body">
+      <div class="creation-bar-body" id="creation-bar-body">
         <div class="sc-transcript-box">
           <span class="sc-label">LIVE VOICE / TEXT INPUT</span>
           <input type="text" id="sc-manual-input" class="sc-manual-input" placeholder='Say "Create task banana" or type comma list...' />
         </div>
 
-        <div class="sc-target-tag" id="sc-target-tag">Target: Unassigned Sequence</div>
+        <div class="sc-target-tag" id="sc-target-tag">Target: Main Sequence</div>
 
         <div class="sc-flowchart-box" id="sc-flowchart-box">
           <div class="sc-empty-state">Speak a task command or type above to preview your flowchart...</div>
@@ -347,7 +367,7 @@
     </div>
 
     <!-- BOTTOM RIGHT POMODORO FOCUS WIDGET -->
-    <div id="pomodoro-widget">
+    <div id="pomodoro-widget" class="hud-panel" data-panel="timer">
       <div class="pomo-top">
         <span class="pomo-label">&#9201; FOCUS TIMER</span>
         <div class="pomo-presets">

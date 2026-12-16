@@ -14,13 +14,18 @@ import { initPomodoro } from './pomodoro.js';
 import { initShareModal } from './share.js';
 import { initVoiceModule, startVoiceMic } from './voice.js';
 
-// --- 1. MASTER TOP-CENTER HUD DROPDOWN ---
+// --- 1. MASTER TOP-CENTER HUD DROPDOWN + GRANULAR SOLO PANEL REVEALS ---
 const masterHudBtn = document.getElementById('master-hud-toggle');
 const masterHudLabel = document.getElementById('master-hud-label');
 const masterHudArrow = document.getElementById('master-hud-arrow');
 const workspaceHud = document.getElementById('workspace-hud');
 
+function clearSoloFlags() {
+  document.querySelectorAll('.hud-panel.solo-visible').forEach(el => el.classList.remove('solo-visible'));
+}
+
 function setHudVisible(show) {
+  clearSoloFlags();
   if (show) {
     workspaceHud.classList.remove('hud-hidden');
     masterHudBtn.classList.add('open');
@@ -35,13 +40,22 @@ function setHudVisible(show) {
 }
 window._setHudVisible = setHudVisible;
 
+// Reveals a single panel (e.g., 'progress', 'voice', 'toolbar', 'timer', 'creation')
+// without unhiding the rest of the workspace if controls are currently hidden
+window._showSoloPanel = (panelName) => {
+  if (!workspaceHud.classList.contains('hud-hidden')) return;
+  document.querySelectorAll(`.hud-panel[data-panel="${panelName}"]`).forEach(el => {
+    el.classList.add('solo-visible');
+  });
+};
+
 masterHudBtn.onclick = () => {
   setHudVisible(workspaceHud.classList.contains('hud-hidden'));
 };
 
-// --- 2. SPEAK TO CREATE FLOWCHART STAGING STUDIO (REPLACES BATCH LIST) ---
-const speakCreateWidget = document.getElementById('speak-create-widget');
-const speakCreateToggle = document.getElementById('speak-create-toggle');
+// --- 2. CREATION BAR FLOWCHART STAGING STUDIO (AUTO-MINIMIZES WHEN DONE) ---
+const creationBarWidget = document.getElementById('creation-bar-widget');
+const creationBarToggle = document.getElementById('creation-bar-toggle');
 const scManualInput = document.getElementById('sc-manual-input');
 const scTargetTag = document.getElementById('sc-target-tag');
 const scFlowchartBox = document.getElementById('sc-flowchart-box');
@@ -50,7 +64,7 @@ const vcreateModal = document.getElementById('voice-create-modal');
 let stagedItems = [];
 let stagedGroupId = null;
 
-function renderSpeakCreateFlowchart() {
+function renderCreationBarFlowchart() {
   const grp = stagedGroupId ? state.groups.find(g => g.id === stagedGroupId) : null;
   if (grp) {
     scTargetTag.textContent = `Target: ${grp.name}`;
@@ -85,57 +99,67 @@ function renderSpeakCreateFlowchart() {
   });
 }
 
-function openSpeakCreateDrawer() {
-  speakCreateWidget.classList.remove('collapsed');
-  renderSpeakCreateFlowchart();
+function openCreationBar() {
+  creationBarWidget.classList.remove('collapsed');
+  renderCreationBarFlowchart();
 }
-window._openSpeakCreateDrawer = openSpeakCreateDrawer;
+window._openCreationBar = openCreationBar;
 
-window._stageSpeakCreateTasks = (items, targetGroupId = null, rawHeard = '') => {
+window._stageCreationBarTasks = (items, targetGroupId = null, rawHeard = '') => {
   stagedItems = items;
   stagedGroupId = targetGroupId;
   scManualInput.value = rawHeard || items.join(', ');
-  openSpeakCreateDrawer();
+  openCreationBar();
 };
 
-function clearSpeakCreateStaging() {
+function clearAndMinimizeCreationBar() {
   stagedItems = [];
   stagedGroupId = null;
   scManualInput.value = '';
-  renderSpeakCreateFlowchart();
+  renderCreationBarFlowchart();
+  // Auto-minimize when not actively creating anything
+  creationBarWidget.classList.add('collapsed');
 }
-window._denySpeakCreate = () => {
-  clearSpeakCreateStaging();
+
+window._denyCreationBar = () => {
+  clearAndMinimizeCreationBar();
+  vcreateModal?.classList.add('hidden');
 };
 
-function approveSpeakCreateStaging() {
-  if (stagedItems.length === 0) return;
+function approveCreationBarStaging() {
+  if (stagedItems.length === 0) {
+    creationBarWidget.classList.add('collapsed');
+    return;
+  }
   let targetGrp = null;
   if (stagedGroupId) {
     targetGrp = state.groups.find(g => g.id === stagedGroupId) || createNewGroup(stagedGroupId);
   }
   addItemsToTarget(targetGrp ? targetGrp.id : null, stagedItems);
-  clearSpeakCreateStaging();
+  clearAndMinimizeCreationBar();
   vcreateModal?.classList.add('hidden');
 }
-window._approveSpeakCreate = approveSpeakCreateStaging;
+window._approveCreationBar = approveCreationBarStaging;
 
-speakCreateToggle.onclick = () => {
-  speakCreateWidget.classList.toggle('collapsed');
-  if (!speakCreateWidget.classList.contains('collapsed')) {
-    renderSpeakCreateFlowchart();
+creationBarToggle.onclick = () => {
+  creationBarWidget.classList.toggle('collapsed');
+  if (!creationBarWidget.classList.contains('collapsed')) {
+    renderCreationBarFlowchart();
   }
 };
 
 scManualInput.addEventListener('input', () => {
   const items = scManualInput.value.split(',').map(t => t.trim()).filter(Boolean);
   stagedItems = items;
-  renderSpeakCreateFlowchart();
+  renderCreationBarFlowchart();
 });
 
-document.getElementById('sc-deny-btn').onclick = () => clearSpeakCreateStaging();
-document.getElementById('sc-approve-btn').onclick = () => approveSpeakCreateStaging();
-document.getElementById('vcreate-close-btn').onclick = () => vcreateModal.classList.add('hidden');
+document.getElementById('sc-deny-btn').onclick = () => clearAndMinimizeCreationBar();
+document.getElementById('sc-approve-btn').onclick = () => approveCreationBarStaging();
+document.getElementById('vcreate-close-btn').onclick = () => {
+  vcreateModal.classList.add('hidden');
+  if (stagedItems.length === 0) creationBarWidget.classList.add('collapsed');
+};
 
 // --- 3. GROUP MANAGER DROPDOWN ---
 const groupToggleBtn = document.getElementById('group-dropdown-toggle');
@@ -251,19 +275,19 @@ const heroOneLiners = [
   'Save <span style="color:#4ade80;">time.</span>',
   'Say <span style="color:#f2cd5a;">"Create task banana"</span> then <span style="color:#00e5ff;">"Approve"</span> or <span style="color:#ee6e78;">"Deny."</span>',
   'Built for <span style="color:#00e5ff;">ADHD minds</span> that move fast.',
-  'Connect groups with <span style="color:#f2cd5a;">yellow dotted enclosures</span> &amp; double lines.',
+  'Say <span style="color:#f2cd5a;">"Move banana down a little bit"</span> or <span style="color:#00e5ff;">"Move group 5 right far away."</span>',
   'Map <span style="color:#61a6f1;">code, games &amp; sprints</span> in seconds.',
   'Designed for <span style="color:#fdb256;">officials, leaders &amp; builders.</span>',
-  'Pair items naturally: <span style="color:#4ade80;">"Maths and bread done."</span>',
+  'Reveal panels solo: <span style="color:#4ade80;">"Show progress bar"</span> or <span style="color:#f09bff;">"Show focus timer."</span>',
   'Replace <span style="color:#ee6e78;">overthinking</span> with instant execution.',
   'Say <span style="color:#00e5ff;">"Switch to color 3"</span> to change themes hands-free.',
   'Zero bloat—<span style="color:#00e5ff;">lightning fast</span> on any device.',
-  'Create tasks <span style="color:#f2cd5a;">inside any group</span> with one sentence.',
+  'Export your <span style="color:#f2cd5a;">full canvas map PNG</span> with a single word: <span style="color:#4ade80;">"Map."</span>',
   'Say <span style="color:#4ade80;">"Timer chalao"</span> to launch focus blocks by voice.',
   'Attach <span style="color:#61a6f1;">tutorials &amp; docs</span> right inside your nodes.',
-  'Untangle messy plans with <span style="color:#f09bff;">one-click topologies.</span>',
+  'Untangle messy plans with <span style="color:#f09bff;">Expand &amp; Contract.</span>',
   'Feel the <span style="color:#4ade80;">dopamine rush</span> of every green milestone.',
-  'Say <span style="color:#f2cd5a;">"Share and download"</span> for instant 9:16 stories.',
+  'Say <span style="color:#f2cd5a;">"Download result"</span> for instant 9:16 stories.',
   'Never lose <span style="color:#00e5ff;">momentum</span> mid-project again.',
   'Clarity for <span style="color:#fdb256;">solo creators</span> &amp; late-night grinders.',
   'Switch between <span style="color:#f09bff;">12 studio themes</span> to match your vibe.',
@@ -318,7 +342,7 @@ function proceedFromMicDisclaimer(enableMic) {
   micDisclaimerModal.classList.add('hidden');
   if (enableMic) {
     startVoiceMic();
-    setHudVisible(true);
+    window._showSoloPanel?.('voice');
   }
   if (!hasShownTutorial) {
     hasShownTutorial = true;
@@ -351,13 +375,14 @@ document.getElementById('tut-close-btn').onclick = () => tutorialPopup.classList
 document.getElementById('tut-got-it-btn').onclick = () => tutorialPopup.classList.add('hidden');
 document.getElementById('open-tut-btn').onclick = () => tutorialPopup.classList.remove('hidden');
 
-// --- 6. TOP TUTORIAL PILL (SINGULAR "TASK" WORDING) ---
+// --- 6. TOP TUTORIAL PILL ---
 const guideSteps = [
-  { chip: 'STEP 1/5', chipBg: '#f2cd5a', chipFg: '#0b0b0e', html: 'Say <i>"Create task banana"</i> then <i>"Approve"</i> or <i>"Deny"</i>.' },
-  { chip: 'STEP 2/5', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Say <i>"Add group"</i> &amp; <i>"Create task maths inside group 1"</i>.' },
-  { chip: 'STEP 3/5', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'Say <i>"Connect group 1 to group 2"</i> for a double connector line.' },
-  { chip: 'STEP 4/5', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Say <i>"Hide controls"</i> or <i>"Show controls"</i> anytime.' },
-  { chip: 'STEP 5/5', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'Say <i>"Zoom in on group 1"</i> &amp; <i>"Zoom out"</i> anytime!' }
+  { chip: 'STEP 1/6', chipBg: '#f2cd5a', chipFg: '#0b0b0e', html: 'Say <i>"Create task banana"</i> then <i>"Approve"</i> or <i>"Deny"</i>.' },
+  { chip: 'STEP 2/6', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Say <i>"Move banana down 10 steps"</i> or <i>"Move group 1 right far away"</i>.' },
+  { chip: 'STEP 3/6', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'After <i>"Hide controls"</i>, say <i>"Show progress bar"</i> or <i>"Show focus timer"</i>.' },
+  { chip: 'STEP 4/6', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Say <i>"Share"</i> then <i>"Download result"</i> or <i>"Map"</i> for full canvas PNG.' },
+  { chip: 'STEP 5/6', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'Say <i>"Expand"</i> or <i>"Contract"</i> to spread or pack your workspace.' },
+  { chip: 'STEP 6/6', chipBg: '#fdb256', chipFg: '#0b0b0e', html: 'Open <b>Voice Words &amp; Usage</b> &amp; say <i>"Close guide"</i> anytime!' }
 ];
 let currentPage = 0;
 

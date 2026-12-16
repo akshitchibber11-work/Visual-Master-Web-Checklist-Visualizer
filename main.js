@@ -6,7 +6,8 @@ import {
   reorderNodesLayout,
   focusOnNode,
   connectNodeIds,
-  createNewGroup
+  createNewGroup,
+  deleteAllCanvasTasks
 } from './canvas.js';
 import { initAnimator } from './animator.js';
 import { initWizard, openWizardModal } from './wizard.js';
@@ -14,7 +15,6 @@ import { initPomodoro } from './pomodoro.js';
 import { initShareModal } from './share.js';
 import { initVoiceModule, startVoiceMic } from './voice.js';
 
-// --- 1. MASTER TOP-CENTER HUD DROPDOWN + GRANULAR SOLO PANEL REVEALS ---
 const masterHudBtn = document.getElementById('master-hud-toggle');
 const masterHudLabel = document.getElementById('master-hud-label');
 const masterHudArrow = document.getElementById('master-hud-arrow');
@@ -26,34 +26,33 @@ function clearSoloFlags() {
 
 function setHudVisible(show) {
   clearSoloFlags();
+  if (!workspaceHud || !masterHudBtn) return;
   if (show) {
     workspaceHud.classList.remove('hud-hidden');
     masterHudBtn.classList.add('open');
-    masterHudLabel.textContent = 'Hide Controls';
-    masterHudArrow.innerHTML = '&#9652;';
+    if (masterHudLabel) masterHudLabel.textContent = 'Hide Controls';
+    if (masterHudArrow) masterHudArrow.innerHTML = '&#9652;';
   } else {
     workspaceHud.classList.add('hud-hidden');
     masterHudBtn.classList.remove('open');
-    masterHudLabel.textContent = 'Studio Controls';
-    masterHudArrow.innerHTML = '&#9662;';
+    if (masterHudLabel) masterHudLabel.textContent = 'Studio Controls';
+    if (masterHudArrow) masterHudArrow.innerHTML = '&#9662;';
   }
 }
 window._setHudVisible = setHudVisible;
 
-// Reveals a single panel (e.g., 'progress', 'voice', 'toolbar', 'timer', 'creation')
-// without unhiding the rest of the workspace if controls are currently hidden
 window._showSoloPanel = (panelName) => {
-  if (!workspaceHud.classList.contains('hud-hidden')) return;
+  if (!workspaceHud || !workspaceHud.classList.contains('hud-hidden')) return;
   document.querySelectorAll(`.hud-panel[data-panel="${panelName}"]`).forEach(el => {
     el.classList.add('solo-visible');
   });
 };
 
-masterHudBtn.onclick = () => {
-  setHudVisible(workspaceHud.classList.contains('hud-hidden'));
-};
+if (masterHudBtn) {
+  masterHudBtn.onclick = () => setHudVisible(workspaceHud?.classList.contains('hud-hidden'));
+}
 
-// --- 2. CREATION BAR FLOWCHART STAGING STUDIO (AUTO-MINIMIZES WHEN DONE) ---
+// Creation Bar Staging
 const creationBarWidget = document.getElementById('creation-bar-widget');
 const creationBarToggle = document.getElementById('creation-bar-toggle');
 const scManualInput = document.getElementById('sc-manual-input');
@@ -63,8 +62,20 @@ const vcreateModal = document.getElementById('voice-create-modal');
 
 let stagedItems = [];
 let stagedGroupId = null;
+let pendingDeleteAll = false;
 
 function renderCreationBarFlowchart() {
+  if (!scTargetTag || !scFlowchartBox) return;
+
+  if (pendingDeleteAll) {
+    scTargetTag.textContent = `⚠️ CONFIRMATION REQUIRED (${state.nodes.length} TASKS)`;
+    scTargetTag.style.borderColor = '#ef4444';
+    scTargetTag.style.color = '#ef4444';
+    scFlowchartBox.innerHTML = `<div class="sc-delete-warning">Delete ALL <strong>${state.nodes.length}</strong> tasks, groups &amp; connections on canvas?<br>Say <strong>"Approve"</strong> to wipe or <strong>"Deny"</strong> to keep.</div>`;
+    return;
+  }
+
+  scTargetTag.style.color = '#2563eb';
   const grp = stagedGroupId ? state.groups.find(g => g.id === stagedGroupId) : null;
   if (grp) {
     scTargetTag.textContent = `Target: ${grp.name}`;
@@ -100,25 +111,34 @@ function renderCreationBarFlowchart() {
 }
 
 function openCreationBar() {
-  creationBarWidget.classList.remove('collapsed');
+  creationBarWidget?.classList.remove('collapsed');
   renderCreationBarFlowchart();
 }
 window._openCreationBar = openCreationBar;
 
+window._stageDeleteAllConfirmation = () => {
+  pendingDeleteAll = true;
+  stagedItems = [];
+  stagedGroupId = null;
+  if (scManualInput) scManualInput.value = 'Delete all tasks';
+  openCreationBar();
+};
+
 window._stageCreationBarTasks = (items, targetGroupId = null, rawHeard = '') => {
+  pendingDeleteAll = false;
   stagedItems = items;
   stagedGroupId = targetGroupId;
-  scManualInput.value = rawHeard || items.join(', ');
+  if (scManualInput) scManualInput.value = rawHeard || items.join(', ');
   openCreationBar();
 };
 
 function clearAndMinimizeCreationBar() {
+  pendingDeleteAll = false;
   stagedItems = [];
   stagedGroupId = null;
-  scManualInput.value = '';
+  if (scManualInput) scManualInput.value = '';
   renderCreationBarFlowchart();
-  // Auto-minimize when not actively creating anything
-  creationBarWidget.classList.add('collapsed');
+  creationBarWidget?.classList.add('collapsed');
 }
 
 window._denyCreationBar = () => {
@@ -127,8 +147,13 @@ window._denyCreationBar = () => {
 };
 
 function approveCreationBarStaging() {
+  if (pendingDeleteAll) {
+    deleteAllCanvasTasks();
+    clearAndMinimizeCreationBar();
+    return;
+  }
   if (stagedItems.length === 0) {
-    creationBarWidget.classList.add('collapsed');
+    creationBarWidget?.classList.add('collapsed');
     return;
   }
   let targetGrp = null;
@@ -141,33 +166,35 @@ function approveCreationBarStaging() {
 }
 window._approveCreationBar = approveCreationBarStaging;
 
-creationBarToggle.onclick = () => {
-  creationBarWidget.classList.toggle('collapsed');
-  if (!creationBarWidget.classList.contains('collapsed')) {
-    renderCreationBarFlowchart();
-  }
-};
+if (creationBarToggle) {
+  creationBarToggle.onclick = () => {
+    creationBarWidget?.classList.toggle('collapsed');
+    if (!creationBarWidget?.classList.contains('collapsed')) renderCreationBarFlowchart();
+  };
+}
 
-scManualInput.addEventListener('input', () => {
-  const items = scManualInput.value.split(',').map(t => t.trim()).filter(Boolean);
-  stagedItems = items;
-  renderCreationBarFlowchart();
+if (scManualInput) {
+  scManualInput.addEventListener('input', () => {
+    stagedItems = scManualInput.value.split(',').map(t => t.trim()).filter(Boolean);
+    renderCreationBarFlowchart();
+  });
+}
+
+document.getElementById('sc-deny-btn')?.addEventListener('click', clearAndMinimizeCreationBar);
+document.getElementById('sc-approve-btn')?.addEventListener('click', approveCreationBarStaging);
+document.getElementById('vcreate-close-btn')?.addEventListener('click', () => {
+  vcreateModal?.classList.add('hidden');
+  if (stagedItems.length === 0) creationBarWidget?.classList.add('collapsed');
 });
 
-document.getElementById('sc-deny-btn').onclick = () => clearAndMinimizeCreationBar();
-document.getElementById('sc-approve-btn').onclick = () => approveCreationBarStaging();
-document.getElementById('vcreate-close-btn').onclick = () => {
-  vcreateModal.classList.add('hidden');
-  if (stagedItems.length === 0) creationBarWidget.classList.add('collapsed');
-};
-
-// --- 3. GROUP MANAGER DROPDOWN ---
+// Group Manager Dropdown
 const groupToggleBtn = document.getElementById('group-dropdown-toggle');
 const groupManagerBox = document.getElementById('group-manager-box');
 const groupSelect = document.getElementById('group-select');
 const groupTasksInput = document.getElementById('group-tasks-input');
 
 function refreshGroupDropdown() {
+  if (!groupSelect) return;
   groupSelect.innerHTML = '';
   if (state.groups.length === 0) {
     const opt = document.createElement('option');
@@ -187,18 +214,20 @@ function refreshGroupDropdown() {
 window._refreshGroupDropdown = refreshGroupDropdown;
 refreshGroupDropdown();
 
-groupToggleBtn.onclick = () => {
-  groupManagerBox.classList.toggle('hidden');
-  refreshGroupDropdown();
-};
+if (groupToggleBtn) {
+  groupToggleBtn.onclick = () => {
+    groupManagerBox?.classList.toggle('hidden');
+    refreshGroupDropdown();
+  };
+}
 
-groupSelect.onchange = () => {
-  state.selectedGroupId = groupSelect.value ? parseInt(groupSelect.value, 10) : null;
-};
+if (groupSelect) {
+  groupSelect.onchange = () => {
+    state.selectedGroupId = groupSelect.value ? parseInt(groupSelect.value, 10) : null;
+  };
+}
 
-document.getElementById('create-group-btn').onclick = () => {
-  createNewGroup();
-};
+document.getElementById('create-group-btn')?.addEventListener('click', () => createNewGroup());
 
 function addItemsToTarget(groupId, titles) {
   const grp = groupId ? state.groups.find(g => g.id === groupId) : null;
@@ -208,8 +237,8 @@ function addItemsToTarget(groupId, titles) {
 
   titles.forEach((title, idx) => {
     const id = state.nextId++;
-    const baseY = grp ? 150 + grp.id * 175 : 160;
-    const baseX = prevNode ? prevNode.x + 240 : 310;
+    const baseY = grp ? -120 + (grp.id - 1) * 185 : -42;
+    const baseX = prevNode ? prevNode.x + 240 : -230;
     const newNode = {
       id,
       groupId: grp ? grp.id : null,
@@ -220,9 +249,7 @@ function addItemsToTarget(groupId, titles) {
       done: false
     };
     state.nodes.push(newNode);
-    if (prevNode) {
-      connectNodeIds(prevNode.id, newNode.id);
-    }
+    if (prevNode) connectNodeIds(prevNode.id, newNode.id);
     prevNode = newNode;
   });
 
@@ -237,32 +264,35 @@ window._addTaskToGroup = (groupId) => {
   addItemsToTarget(groupId, ['Add text on your own']);
 };
 
-document.getElementById('group-add-tasks-btn').onclick = () => {
+document.getElementById('group-add-tasks-btn')?.addEventListener('click', () => {
+  if (!groupTasksInput) return;
   const items = groupTasksInput.value.split(',').map(t => t.trim()).filter(Boolean);
   if (items.length === 0) return;
   const targetGrp = state.selectedGroupId ? state.groups.find(g => g.id === state.selectedGroupId) : createNewGroup(1);
   addItemsToTarget(targetGrp.id, items);
   groupTasksInput.value = '';
-};
+});
 
-// --- 4. VOICE VOCABULARY REFERENCE DROPDOWN ---
+// Voice Vocabulary Guide Drawer
 const vocabDrawer = document.getElementById('voice-vocab-drawer');
 const vocabToggleBtn = document.getElementById('voice-vocab-toggle');
 const vocabArrow = document.getElementById('vocab-arrow');
 
-vocabToggleBtn.onclick = (e) => {
-  e.stopPropagation();
-  const isHidden = vocabDrawer.classList.toggle('hidden');
-  vocabArrow.innerHTML = isHidden ? '&#9652;' : '&#9662;';
-};
+if (vocabToggleBtn) {
+  vocabToggleBtn.onclick = (e) => {
+    e.stopPropagation();
+    const isHidden = vocabDrawer?.classList.toggle('hidden');
+    if (vocabArrow) vocabArrow.innerHTML = isHidden ? '&#9652;' : '&#9662;';
+  };
+}
 
-document.getElementById('vocab-close-btn').onclick = (e) => {
+document.getElementById('vocab-close-btn')?.addEventListener('click', (e) => {
   e.stopPropagation();
-  vocabDrawer.classList.add('hidden');
-  vocabArrow.innerHTML = '&#9652;';
-};
+  vocabDrawer?.classList.add('hidden');
+  if (vocabArrow) vocabArrow.innerHTML = '&#9652;';
+});
 
-// --- 5. HERO 24 KINETIC ONE-LINERS (2s PER LINE) + UPPER-RIGHT SHARE ---
+// Hero Ticker (2.0s hold + 0.24s transition, no double-blink on first line)
 const heroOverlay = document.getElementById('hero-overlay');
 const dynamicLineEl = document.getElementById('hero-dynamic-line');
 const micDisclaimerModal = document.getElementById('mic-disclaimer-modal');
@@ -298,9 +328,10 @@ const heroOneLiners = [
 ];
 
 let lineIndex = 0;
-dynamicLineEl.innerHTML = heroOneLiners[0];
+if (dynamicLineEl) dynamicLineEl.innerHTML = heroOneLiners[0];
+
 const tickerInterval = setInterval(() => {
-  if (heroOverlay.classList.contains('hidden')) return;
+  if (!heroOverlay || heroOverlay.classList.contains('hidden') || !dynamicLineEl) return;
   dynamicLineEl.classList.add('line-exit');
   setTimeout(() => {
     lineIndex = (lineIndex + 1) % heroOneLiners.length;
@@ -313,77 +344,75 @@ const tickerInterval = setInterval(() => {
 }, 2240);
 
 const heroShareBtn = document.getElementById('hero-share-btn');
-heroShareBtn.onclick = async () => {
-  const shareUrl = 'https://clearmylistyaar.vercel.app';
-  const shareText = `Control everything with your voice! Restructure your life today with Clear My List Yaar — the zero-bloat visual node workspace & focus partner: ${shareUrl}`;
-  if (navigator.share) {
-    try { await navigator.share({ title: 'Clear My List Yaar — Voice-Powered Task Partner', text: shareText, url: shareUrl }); return; } catch (_) {}
-  }
-  try {
-    await navigator.clipboard.writeText(shareText);
-    heroShareBtn.textContent = '✓ Link Copied!';
-    heroShareBtn.style.background = '#4ade80';
-    setTimeout(() => { heroShareBtn.innerHTML = '&#8599; Share'; heroShareBtn.style.background = '#f2cd5a'; }, 2000);
-  } catch (_) {
-    prompt('Copy and share Clear My List Yaar:', shareText);
-  }
-};
+if (heroShareBtn) {
+  heroShareBtn.onclick = async () => {
+    const shareUrl = 'https://clearmylistyaar.vercel.app';
+    const shareText = `Control everything with your voice! Restructure your life today with Clear My List Yaar: ${shareUrl}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Clear My List Yaar', text: shareText, url: shareUrl }); return; } catch (_) {}
+    }
+    try {
+      await navigator.clipboard.writeText(shareText);
+      heroShareBtn.textContent = '✓ Link Copied!';
+      heroShareBtn.style.background = '#4ade80';
+      setTimeout(() => { heroShareBtn.innerHTML = '&#8599; Share'; heroShareBtn.style.background = '#f2cd5a'; }, 2000);
+    } catch (_) {}
+  };
+}
 
 function showStartupOnboarding() {
-  if (!hasShownMicDisclaimer) {
+  if (!hasShownMicDisclaimer && micDisclaimerModal) {
     hasShownMicDisclaimer = true;
     micDisclaimerModal.classList.remove('hidden');
-  } else if (!hasShownTutorial) {
+  } else if (!hasShownTutorial && tutorialPopup) {
     hasShownTutorial = true;
     tutorialPopup.classList.remove('hidden');
   }
 }
 
 function proceedFromMicDisclaimer(enableMic) {
-  micDisclaimerModal.classList.add('hidden');
+  micDisclaimerModal?.classList.add('hidden');
   if (enableMic) {
     startVoiceMic();
     window._showSoloPanel?.('voice');
   }
-  if (!hasShownTutorial) {
+  if (!hasShownTutorial && tutorialPopup) {
     hasShownTutorial = true;
     tutorialPopup.classList.remove('hidden');
   }
 }
 
-document.getElementById('mic-disc-enable').onclick = () => proceedFromMicDisclaimer(true);
-document.getElementById('mic-disc-skip').onclick = () => proceedFromMicDisclaimer(false);
-document.getElementById('mic-disc-close').onclick = () => proceedFromMicDisclaimer(false);
+document.getElementById('mic-disc-enable')?.addEventListener('click', () => proceedFromMicDisclaimer(true));
+document.getElementById('mic-disc-skip')?.addEventListener('click', () => proceedFromMicDisclaimer(false));
+document.getElementById('mic-disc-close')?.addEventListener('click', () => proceedFromMicDisclaimer(false));
 
 function closeHero(openWizardAfter = false) {
   clearInterval(tickerInterval);
+  if (!heroOverlay) return;
   heroOverlay.classList.add('closing');
   setTimeout(() => {
     heroOverlay.classList.add('hidden');
-    if (openWizardAfter) {
-      openWizardModal();
-    } else {
-      showStartupOnboarding();
-    }
+    if (openWizardAfter) openWizardModal();
+    else showStartupOnboarding();
   }, 380);
 }
 
-document.getElementById('start-btn').onclick = () => closeHero(true);
-document.getElementById('quick-blank-btn').onclick = () => closeHero(false);
-document.getElementById('open-wizard-btn').onclick = () => openWizardModal();
+document.getElementById('start-btn')?.addEventListener('click', () => closeHero(true));
+document.getElementById('quick-blank-btn')?.addEventListener('click', () => closeHero(false));
+document.getElementById('open-wizard-btn')?.addEventListener('click', () => openWizardModal());
 
-document.getElementById('tut-close-btn').onclick = () => tutorialPopup.classList.add('hidden');
-document.getElementById('tut-got-it-btn').onclick = () => tutorialPopup.classList.add('hidden');
-document.getElementById('open-tut-btn').onclick = () => tutorialPopup.classList.remove('hidden');
+document.getElementById('tut-close-btn')?.addEventListener('click', () => tutorialPopup?.classList.add('hidden'));
+document.getElementById('tut-got-it-btn')?.addEventListener('click', () => tutorialPopup?.classList.add('hidden'));
+document.getElementById('open-tut-btn')?.addEventListener('click', () => tutorialPopup?.classList.remove('hidden'));
 
-// --- 6. TOP TUTORIAL PILL ---
+// Top Guide Bar
 const guideSteps = [
   { chip: 'STEP 1/6', chipBg: '#f2cd5a', chipFg: '#0b0b0e', html: 'Say <i>"Create task banana"</i> then <i>"Approve"</i> or <i>"Deny"</i>.' },
   { chip: 'STEP 2/6', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Say <i>"Move banana down 10 steps"</i> or <i>"Move group 1 right far away"</i>.' },
   { chip: 'STEP 3/6', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'After <i>"Hide controls"</i>, say <i>"Show progress bar"</i> or <i>"Show focus timer"</i>.' },
   { chip: 'STEP 4/6', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Say <i>"Share"</i> then <i>"Download result"</i> or <i>"Map"</i> for full canvas PNG.' },
   { chip: 'STEP 5/6', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'Say <i>"Expand"</i> or <i>"Contract"</i> to spread or pack your workspace.' },
-  { chip: 'STEP 6/6', chipBg: '#fdb256', chipFg: '#0b0b0e', html: 'Open <b>Voice Words &amp; Usage</b> &amp; say <i>"Close guide"</i> anytime!' }
+  { chip: 'STEP 6/6', chipBg: '#fdb256', chipFg: '#0b0b0e', html: 'Say <i>"Recenter everything"</i> or <i>"Close guide"</i> anytime!' }
 ];
 let currentPage = 0;
 
@@ -391,6 +420,7 @@ const guideChip = document.getElementById('guide-chip');
 const topGuideText = document.getElementById('guide-text');
 
 function renderGuideBar() {
+  if (!guideChip || !topGuideText) return;
   const step = guideSteps[currentPage];
   guideChip.textContent = step.chip;
   guideChip.style.backgroundColor = step.chipBg;
@@ -399,10 +429,16 @@ function renderGuideBar() {
 }
 renderGuideBar();
 
-document.getElementById('guide-prev').onclick = () => { currentPage = (currentPage - 1 + guideSteps.length) % guideSteps.length; renderGuideBar(); };
-document.getElementById('guide-next').onclick = () => { currentPage = (currentPage + 1) % guideSteps.length; renderGuideBar(); };
+document.getElementById('guide-prev')?.addEventListener('click', () => {
+  currentPage = (currentPage - 1 + guideSteps.length) % guideSteps.length;
+  renderGuideBar();
+});
+document.getElementById('guide-next')?.addEventListener('click', () => {
+  currentPage = (currentPage + 1) % guideSteps.length;
+  renderGuideBar();
+});
 
-// --- 7. 12 STUDIO PALETTES + COLOR WHEEL ---
+// 12 Studio Palettes + Color Wheel
 const paletteGrid = document.getElementById('palette-grid');
 const bgColorWheel = document.getElementById('bg-color-wheel');
 
@@ -422,43 +458,47 @@ export function applyTheme(bgHex) {
   root.setProperty('--grid', isJarvis ? 'rgba(0, 229, 255, 0.16)' : isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(11, 11, 14, 0.15)');
   root.setProperty('--hard-shadow', isJarvis ? '4px 4px 0px #00e5ff' : isDark ? '4px 4px 0px #f2cd5a' : '4px 4px 0px #0b0b0e');
 
-  bgColorWheel.value = bgHex;
+  if (bgColorWheel) bgColorWheel.value = bgHex;
   renderConnections();
 }
 window._applyTheme = applyTheme;
 
-STUDIO_PALETTES.forEach((p, idx) => {
-  const btn = document.createElement('div');
-  btn.className = 'swatch';
-  btn.style.background = p.bg;
-  btn.title = `#${idx + 1} ${p.label} (${p.bg})`;
-  btn.onclick = () => applyTheme(p.bg);
-  paletteGrid.appendChild(btn);
-});
-bgColorWheel.oninput = (e) => applyTheme(e.target.value);
+if (paletteGrid) {
+  STUDIO_PALETTES.forEach((p, idx) => {
+    const btn = document.createElement('div');
+    btn.className = 'swatch';
+    btn.style.background = p.bg;
+    btn.title = `#${idx + 1} ${p.label} (${p.bg})`;
+    btn.onclick = () => applyTheme(p.bg);
+    paletteGrid.appendChild(btn);
+  });
+}
+if (bgColorWheel) bgColorWheel.oninput = (e) => applyTheme(e.target.value);
 applyTheme('#61a6f1');
 
-// --- 8. REORDER SPLIT DROPDOWN ---
+// Reorder Dropdown
 const reorderMenuToggle = document.getElementById('reorder-menu-toggle');
 const topologyMenu = document.getElementById('topology-menu');
 
-document.getElementById('reorder-btn').onclick = () => { reorderNodesLayout(state.activeTopology); };
-reorderMenuToggle.onclick = (e) => { e.stopPropagation(); topologyMenu.classList.toggle('hidden'); };
-
+document.getElementById('reorder-btn')?.addEventListener('click', () => reorderNodesLayout(state.activeTopology));
+if (reorderMenuToggle) {
+  reorderMenuToggle.onclick = (e) => {
+    e.stopPropagation();
+    topologyMenu?.classList.toggle('hidden');
+  };
+}
 document.querySelectorAll('.topo-item').forEach(btn => {
   btn.onclick = () => {
     document.querySelectorAll('.topo-item').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     const topo = btn.dataset.topo;
-    topologyMenu.classList.add('hidden');
+    topologyMenu?.classList.add('hidden');
     reorderNodesLayout(topo);
   };
 });
-window.addEventListener('click', () => {
-  topologyMenu.classList.add('hidden');
-});
+window.addEventListener('click', () => topologyMenu?.classList.add('hidden'));
 
-// --- 9. EXPANDABLE GREEN PROGRESS PIE, FILTER TABS & WAVE EFFECT ---
+// Progress Pie & Filter Drawer
 const progressWidget = document.getElementById('progress-widget');
 const progressToggle = document.getElementById('progress-toggle');
 const pieCircle = document.getElementById('pie-circle');
@@ -469,6 +509,7 @@ const circumference = 113.1;
 let currentDrawerFilter = 'all';
 
 function triggerGreenWave() {
+  if (!progressWidget) return;
   progressWidget.classList.remove('wave-active');
   void progressWidget.offsetWidth;
   progressWidget.classList.add('wave-active');
@@ -490,20 +531,24 @@ document.querySelectorAll('.drawer-filter-btn').forEach(btn => {
 });
 
 window._openProgressWithFilter = (filter = 'all') => {
+  if (!progressWidget) return;
   const wasCollapsed = !progressWidget.classList.contains('expanded');
   progressWidget.classList.add('expanded');
   setDrawerFilter(filter);
   if (wasCollapsed) triggerGreenWave();
 };
 
-progressToggle.onclick = () => {
-  const isExpanding = !progressWidget.classList.contains('expanded');
-  progressWidget.classList.toggle('expanded');
-  if (isExpanding) {
-    setDrawerFilter('all');
-    triggerGreenWave();
-  }
-};
+if (progressToggle) {
+  progressToggle.onclick = () => {
+    if (!progressWidget) return;
+    const isExpanding = !progressWidget.classList.contains('expanded');
+    progressWidget.classList.toggle('expanded');
+    if (isExpanding) {
+      setDrawerFilter('all');
+      triggerGreenWave();
+    }
+  };
+}
 
 function updateProgressUI(celebrate = false) {
   const total = state.nodes.length;
@@ -511,38 +556,37 @@ function updateProgressUI(celebrate = false) {
   const pct = total === 0 ? 0 : Math.round((completed / total) * 100);
   const offset = circumference - (pct / 100) * circumference;
 
-  pieCircle.style.strokeDashoffset = offset;
-  progressPct.textContent = `${pct}%`;
-  progressCount.textContent = `${completed} / ${total} Completed`;
+  if (pieCircle) pieCircle.style.strokeDashoffset = offset;
+  if (progressPct) progressPct.textContent = `${pct}%`;
+  if (progressCount) progressCount.textContent = `${completed} / ${total} Completed`;
 
-  drawerTaskList.innerHTML = '';
-  const indexedNodes = state.nodes.map((node, idx) => ({ node, idx }));
-  const filtered = indexedNodes.filter(({ node }) => {
-    if (currentDrawerFilter === 'done') return node.done;
-    if (currentDrawerFilter === 'todo') return !node.done;
-    return true;
-  });
+  if (drawerTaskList) {
+    drawerTaskList.innerHTML = '';
+    const filtered = state.nodes
+      .map((node, idx) => ({ node, idx }))
+      .filter(({ node }) => currentDrawerFilter === 'done' ? node.done : currentDrawerFilter === 'todo' ? !node.done : true);
 
-  if (filtered.length === 0) {
-    const empty = document.createElement('div');
-    empty.style.cssText = 'font-size:0.76rem; color:var(--muted); text-align:center; padding:10px 0; font-weight:700;';
-    empty.textContent = currentDrawerFilter === 'done' ? 'No task completed yet.' : 'All completed!';
-    drawerTaskList.appendChild(empty);
-  } else {
-    filtered.forEach(({ node, idx }) => {
-      const row = document.createElement('div');
-      row.className = 'drawer-task-item';
-      row.innerHTML = `
-        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:210px;">
-          <strong>#${idx + 1}</strong> ${node.title}
-        </span>
-        <span style="font-size:0.75rem; font-weight:800; color:${node.done ? '#16a34a' : '#ef4444'};">
-          ${node.done ? 'DONE' : 'TODO'}
-        </span>
-      `;
-      row.onclick = () => focusOnNode(node.id);
-      drawerTaskList.appendChild(row);
-    });
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'font-size:0.76rem; color:var(--muted); text-align:center; padding:10px 0; font-weight:700;';
+      empty.textContent = currentDrawerFilter === 'done' ? 'No task completed yet.' : 'All completed!';
+      drawerTaskList.appendChild(empty);
+    } else {
+      filtered.forEach(({ node, idx }) => {
+        const row = document.createElement('div');
+        row.className = 'drawer-task-item';
+        row.innerHTML = `
+          <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:210px;">
+            <strong>#${idx + 1}</strong> ${node.title}
+          </span>
+          <span style="font-size:0.75rem; font-weight:800; color:${node.done ? '#16a34a' : '#ef4444'};">
+            ${node.done ? 'DONE' : 'TODO'}
+          </span>
+        `;
+        row.onclick = () => focusOnNode(node.id);
+        drawerTaskList.appendChild(row);
+      });
+    }
   }
 
   if (celebrate) {
@@ -551,39 +595,53 @@ function updateProgressUI(celebrate = false) {
   }
 }
 
-// --- 10. CONFETTI BURST ---
+// Confetti
 const confettiCanvas = document.getElementById('confetti-canvas');
-const ctx = confettiCanvas.getContext('2d');
+const ctx = confettiCanvas?.getContext('2d');
 let particles = [];
 
-function resizeConfetti() { confettiCanvas.width = window.innerWidth; confettiCanvas.height = window.innerHeight; }
+function resizeConfetti() {
+  if (!confettiCanvas) return;
+  confettiCanvas.width = window.innerWidth;
+  confettiCanvas.height = window.innerHeight;
+}
 window.addEventListener('resize', resizeConfetti);
 resizeConfetti();
 
 function launchConfetti() {
+  if (!ctx) return;
   const colors = ['#f2cd5a', '#00e5ff', '#ff6b9d', '#61a6f1', '#f09bff', '#16a34a'];
   for (let i = 0; i < 70; i++) {
-    particles.push({ x: window.innerWidth / 2, y: window.innerHeight / 2, vx: (Math.random() - 0.5) * 15, vy: (Math.random() - 0.7) * 15, size: Math.random() * 7 + 4, color: colors[Math.floor(Math.random() * colors.length)], alpha: 1 });
+    particles.push({
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 2,
+      vx: (Math.random() - 0.5) * 15,
+      vy: (Math.random() - 0.7) * 15,
+      size: Math.random() * 7 + 4,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      alpha: 1
+    });
   }
   if (particles.length <= 70) animateConfetti();
 }
 
 function animateConfetti() {
+  if (!ctx) return;
   ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
   particles.forEach((p, idx) => {
     p.x += p.vx; p.y += p.vy; p.vy += 0.35; p.alpha -= 0.016;
-    ctx.globalAlpha = Math.max(0, p.alpha); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size);
+    ctx.globalAlpha = Math.max(0, p.alpha);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.size, p.size);
     if (p.alpha <= 0) particles.splice(idx, 1);
   });
   if (particles.length > 0) requestAnimationFrame(animateConfetti);
 }
 
-// --- 11. + TASK & + LINK BUTTONS ---
-document.getElementById('add-node-btn').onclick = () => {
-  addItemsToTarget(null, ['Add text on your own']);
-};
+// + Task & + Link Buttons
+document.getElementById('add-node-btn')?.addEventListener('click', () => addItemsToTarget(null, ['Add text on your own']));
 
-document.getElementById('add-link-btn').onclick = () => {
+document.getElementById('add-link-btn')?.addEventListener('click', () => {
   const matchingPool = state.nodes.filter(n => !n.groupId);
   const prevNode = matchingPool.length > 0 ? matchingPool[matchingPool.length - 1] : null;
   const offset = (state.nodes.length % 6) * 28;
@@ -603,9 +661,33 @@ document.getElementById('add-link-btn').onclick = () => {
   if (prevNode) connectNodeIds(prevNode.id, newNode.id);
   renderCanvas();
   updateProgressUI(false);
-};
+});
 
-// --- 12. BOOTSTRAP ---
+// Floating Glass Chai Jar & Lid-Opening Modal
+const chaiJarTrigger = document.getElementById('chai-jar-trigger');
+const jarModal = document.getElementById('jar-modal');
+const jarModalLid = document.getElementById('jar-modal-lid');
+const closeJarLidBtn = document.getElementById('close-jar-lid-btn');
+
+if (chaiJarTrigger && jarModal) {
+  chaiJarTrigger.onclick = () => {
+    chaiJarTrigger.classList.add('jar-hidden-dock');
+    jarModalLid?.classList.remove('lid-closed');
+    jarModal.classList.remove('hidden');
+  };
+}
+
+if (closeJarLidBtn && jarModal) {
+  closeJarLidBtn.onclick = () => {
+    jarModalLid?.classList.add('lid-closed');
+    setTimeout(() => {
+      jarModal.classList.add('hidden');
+      chaiJarTrigger?.classList.remove('jar-hidden-dock');
+    }, 280);
+  };
+}
+
+// Bootstrap
 initCanvas((celebrate) => updateProgressUI(celebrate));
 initAnimator();
 initWizard(applyTheme, (celebrate) => {
@@ -624,24 +706,3 @@ initShareModal();
 initVoiceModule((celebrate) => updateProgressUI(celebrate));
 renderCanvas();
 updateProgressUI(false);
-// --- 13. FLOATING GLASS CHAI JAR & LID-OPENING MODAL ---
-const chaiJarTrigger = document.getElementById('chai-jar-trigger');
-const jarModal = document.getElementById('jar-modal');
-const jarModalLid = document.getElementById('jar-modal-lid');
-const closeJarLidBtn = document.getElementById('close-jar-lid-btn');
-
-if (chaiJarTrigger && jarModal) {
-  chaiJarTrigger.onclick = () => {
-    chaiJarTrigger.classList.add('jar-hidden-dock');
-    jarModalLid.classList.remove('lid-closed');
-    jarModal.classList.remove('hidden');
-  };
-
-  closeJarLidBtn.onclick = () => {
-    jarModalLid.classList.add('lid-closed');
-    setTimeout(() => {
-      jarModal.classList.add('hidden');
-      chaiJarTrigger.classList.remove('jar-hidden-dock');
-    }, 280);
-  };
-}

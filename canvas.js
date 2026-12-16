@@ -15,21 +15,40 @@ let onStateChangeCallback = () => {};
 
 const GROUP_COLORS = ['#f2cd5a', '#61a6f1', '#f09bff', '#ee6e78', '#fdb256', '#4ade80', '#00e5ff'];
 
+function ensureOriginDot() {
+  if (!world) return;
+  let dot = document.getElementById('canvas-origin-dot');
+  if (!dot) {
+    dot = document.createElement('div');
+    dot.id = 'canvas-origin-dot';
+    dot.className = 'canvas-origin-dot';
+    dot.title = 'Canvas Origin (0, 0)';
+    world.appendChild(dot);
+  }
+}
+
 export function initCanvas(onStateChange) {
   onStateChangeCallback = onStateChange;
+  ensureOriginDot();
+
+  state.view.panX = Math.round(window.innerWidth / 2);
+  state.view.panY = Math.round(window.innerHeight / 2);
+  applyTransform(false);
 
   const handBtn = document.getElementById('hand-tool-btn');
-  handBtn.onclick = () => {
-    state.view.handMode = !state.view.handMode;
-    handBtn.classList.toggle('active', state.view.handMode);
-    viewport.classList.toggle('panning', state.view.handMode);
-  };
+  if (handBtn) {
+    handBtn.onclick = () => {
+      state.view.handMode = !state.view.handMode;
+      handBtn.classList.toggle('active', state.view.handMode);
+      viewport.classList.toggle('panning', state.view.handMode);
+    };
+  }
 
   viewport.addEventListener('wheel', (e) => {
     e.preventDefault();
     world.classList.add('no-transition');
-    const delta = e.deltaY < 0 ? 1 : -1;
-    const newScale = Math.min(Math.max(0.25, state.view.scale + delta * 0.08), 2.5);
+    const zoomFactor = e.deltaY < 0 ? 1.12 : 0.88;
+    const newScale = Math.min(Math.max(0.02, state.view.scale * zoomFactor), 3.0);
 
     const rect = viewport.getBoundingClientRect();
     const mouseX = e.clientX - rect.left;
@@ -42,7 +61,7 @@ export function initCanvas(onStateChange) {
   }, { passive: false });
 
   viewport.addEventListener('mousedown', (e) => {
-    if (draggingGroupId) return;
+    if (draggingGroupId !== null) return;
     if (state.view.handMode || e.target === viewport || e.target === world) {
       world.classList.add('no-transition');
       isPanning = true;
@@ -88,14 +107,72 @@ export function initCanvas(onStateChange) {
 }
 
 export function applyTransform(smooth = false) {
+  if (!world || !viewport) return;
   if (smooth) world.classList.remove('no-transition');
   const { panX, panY, scale } = state.view;
   world.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
   viewport.style.backgroundPosition = `${panX}px ${panY}px`;
-  viewport.style.backgroundSize = `${24 * scale}px ${24 * scale}px, ${96 * scale}px ${96 * scale}px, ${96 * scale}px ${96 * scale}px`;
+  const gridStep = Math.max(8, 24 * scale);
+  viewport.style.backgroundSize = `${gridStep}px ${gridStep}px, ${gridStep * 4}px ${gridStep * 4}px, ${gridStep * 4}px ${gridStep * 4}px`;
 }
 
-// --- VOICE SPATIAL MOVEMENT (TASKS & GROUPS) ---
+export function fitAllNodesInViewport() {
+  if (state.nodes.length === 0) {
+    state.view.scale = 1;
+    state.view.panX = Math.round(window.innerWidth / 2);
+    state.view.panY = Math.round(window.innerHeight / 2);
+    applyTransform(true);
+    return;
+  }
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  state.nodes.forEach(n => {
+    if (n.x < minX) minX = n.x;
+    if (n.y < minY) minY = n.y;
+    if (n.x + 210 > maxX) maxX = n.x + 210;
+    if (n.y + 90 > maxY) maxY = n.y + 90;
+  });
+
+  const totalW = Math.max(400, maxX - minX + 180);
+  const totalH = Math.max(300, maxY - minY + 180);
+  const availW = Math.max(400, window.innerWidth - 120);
+  const availH = Math.max(300, window.innerHeight - 140);
+
+  const fitScale = Math.min(1, Math.max(0.03, Math.min(availW / totalW, availH / totalH)));
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+
+  state.view.scale = fitScale;
+  state.view.panX = Math.round(window.innerWidth / 2 - cx * fitScale);
+  state.view.panY = Math.round(window.innerHeight / 2 - cy * fitScale);
+  applyTransform(true);
+}
+
+export function recenterToOrigin() {
+  state.focusedNodeId = null;
+  state.savedViewBeforeZoom = null;
+  state.view.scale = 1;
+  state.view.panX = Math.round(window.innerWidth / 2);
+  state.view.panY = Math.round(window.innerHeight / 2);
+  applyTransform(true);
+  renderCanvas();
+}
+
+export function deleteAllCanvasTasks() {
+  state.nodes = [];
+  state.connections = [];
+  state.groups = [];
+  state.groupLinks = [];
+  state.nextId = 1;
+  state.nextGroupId = 1;
+  state.selectedGroupId = null;
+  state.focusedNodeId = null;
+  state.activeBlinkNodeId = null;
+  window._refreshGroupDropdown?.();
+  recenterToOrigin();
+  onStateChangeCallback(false);
+}
+
 export function moveNodesByDelta(nodeIndices, dx, dy) {
   if (!nodeIndices || nodeIndices.length === 0) return false;
   nodeIndices.forEach(idx => {
@@ -122,98 +199,51 @@ export function moveGroupByDelta(groupId, dx, dy) {
   return true;
 }
 
-// --- EXPAND & CONTRACT SPATIAL ENGINE ---
 export function expandWorkspace() {
   if (state.nodes.length === 0) return;
-
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  state.nodes.forEach(n => {
-    if (n.x < minX) minX = n.x;
-    if (n.y < minY) minY = n.y;
-    if (n.x > maxX) maxX = n.x;
-    if (n.y > maxY) maxY = n.y;
-  });
-
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
-
   state.nodes.forEach(node => {
-    const vx = node.x - cx;
-    const vy = node.y - cy;
-    const dist = Math.hypot(vx, vy) || 1;
-    const pushX = (vx / dist) * 140;
-    const pushY = (vy / dist) * 110;
-    node.x = Math.round(cx + vx * 1.45 + pushX);
-    node.y = Math.round(cy + vy * 1.45 + pushY);
+    const dist = Math.hypot(node.x, node.y) || 1;
+    const pushX = (node.x / dist) * 140;
+    const pushY = (node.y / dist) * 110;
+    node.x = Math.round(node.x * 1.45 + pushX);
+    node.y = Math.round(node.y * 1.45 + pushY);
   });
-
-  const newScale = Math.max(0.45, Math.min(0.82, state.view.scale * 0.78));
-  state.view.scale = newScale;
-  state.view.panX = window.innerWidth / 2 - (cx + 95) * newScale;
-  state.view.panY = window.innerHeight / 2 - (cy + 40) * newScale;
-
-  applyTransform(true);
   renderCanvas();
+  fitAllNodesInViewport();
   setTimeout(renderConnections, 420);
 }
 
 export function contractWorkspace() {
   if (state.nodes.length === 0) return;
+  const total = state.nodes.length;
+  const cols = Math.max(2, Math.ceil(Math.sqrt(total)));
+  const gapX = 215;
+  const gapY = 105;
+  const totalW = (cols - 1) * gapX;
+  const rows = Math.ceil(total / cols);
+  const totalH = (rows - 1) * gapY;
 
-  const startX = 320;
-  let cursorX = startX;
-  let cursorY = 140;
-  let rowMaxH = 0;
-  const maxRowWidth = Math.max(760, window.innerWidth - 560);
-
+  let idx = 0;
   state.groups.forEach(grp => {
-    const grpNodes = state.nodes.filter(n => n.groupId === grp.id);
-    if (grpNodes.length === 0) return;
-
-    const cols = Math.min(3, Math.ceil(Math.sqrt(grpNodes.length)));
-    const cellW = 215;
-    const cellH = 105;
-    const boxW = cols * cellW + 55;
-    const rows = Math.ceil(grpNodes.length / cols);
-    const boxH = rows * cellH + 55;
-
-    if (cursorX + boxW > startX + maxRowWidth && cursorX > startX) {
-      cursorX = startX;
-      cursorY += rowMaxH + 28;
-      rowMaxH = 0;
-    }
-
-    grpNodes.forEach((node, idx) => {
+    state.nodes.filter(n => n.groupId === grp.id).forEach(node => {
       const r = Math.floor(idx / cols);
       const c = idx % cols;
-      node.x = cursorX + c * cellW;
-      node.y = cursorY + r * cellH;
+      node.x = Math.round(-totalW / 2 + c * gapX - 95);
+      node.y = Math.round(-totalH / 2 + r * gapY - 40);
+      idx++;
     });
-
-    cursorX += boxW + 24;
-    if (boxH > rowMaxH) rowMaxH = boxH;
   });
 
-  const looseNodes = state.nodes.filter(n => !n.groupId);
-  if (looseNodes.length > 0) {
-    if (cursorX > startX + maxRowWidth * 0.65) {
-      cursorX = startX;
-      cursorY += rowMaxH + 28;
-    }
-    const cols = Math.min(4, Math.ceil(Math.sqrt(looseNodes.length)));
-    looseNodes.forEach((node, idx) => {
-      const r = Math.floor(idx / cols);
-      const c = idx % cols;
-      node.x = cursorX + c * 215;
-      node.y = cursorY + r * 105;
-    });
-  }
+  state.nodes.filter(n => !n.groupId).forEach(node => {
+    const r = Math.floor(idx / cols);
+    const c = idx % cols;
+    node.x = Math.round(-totalW / 2 + c * gapX - 95);
+    node.y = Math.round(-totalH / 2 + r * gapY - 40);
+    idx++;
+  });
 
-  state.view.scale = 0.95;
-  state.view.panX = 0;
-  state.view.panY = 0;
-  applyTransform(true);
   renderCanvas();
+  fitAllNodesInViewport();
   setTimeout(renderConnections, 420);
 }
 
@@ -222,15 +252,12 @@ export function kickEverythingOutOfGroups() {
   state.groupLinks = [];
   state.nextGroupId = 1;
   state.selectedGroupId = null;
-  state.nodes.forEach(n => {
-    n.groupId = null;
-  });
+  state.nodes.forEach(n => { n.groupId = null; });
   window._refreshGroupDropdown?.();
   renderCanvas();
   onStateChangeCallback(false);
 }
 
-// --- GROUP MANAGEMENT API ---
 export function createNewGroup(requestedNum = null) {
   let id = requestedNum || state.nextGroupId;
   if (state.groups.some(g => g.id === id)) {
@@ -324,8 +351,8 @@ export function assignTasksToGroup(taskIndices, targetGroupId = null) {
 
   if (movedNodes.length > 0) {
     const existingOthers = state.nodes.filter(n => n.groupId === grp.id && !movedNodes.includes(n));
-    let anchorX = existingOthers.length > 0 ? existingOthers[existingOthers.length - 1].x + 240 : 310;
-    const anchorY = existingOthers.length > 0 ? existingOthers[0].y : 140 + (grp.id - 1) * 185;
+    let anchorX = existingOthers.length > 0 ? existingOthers[existingOthers.length - 1].x + 240 : -220;
+    const anchorY = existingOthers.length > 0 ? existingOthers[0].y : -120 + (grp.id - 1) * 185;
 
     let prev = existingOthers.length > 0 ? existingOthers[existingOthers.length - 1] : null;
     movedNodes.forEach((nd, i) => {
@@ -338,9 +365,7 @@ export function assignTasksToGroup(taskIndices, targetGroupId = null) {
 
       nd.x = anchorX + i * 240;
       nd.y = anchorY;
-      if (prev && prev.id !== nd.id) {
-        connectNodeIds(prev.id, nd.id);
-      }
+      if (prev && prev.id !== nd.id) connectNodeIds(prev.id, nd.id);
       prev = nd;
     });
   }
@@ -356,24 +381,17 @@ export function distributeTasksAcrossAllGroups() {
     .map((n, idx) => (!n.groupId ? idx : -1))
     .filter(idx => idx !== -1);
 
-  const poolIndices = unassignedIndices.length > 0
-    ? unassignedIndices
-    : state.nodes.map((_, idx) => idx);
-
+  const poolIndices = unassignedIndices.length > 0 ? unassignedIndices : state.nodes.map((_, idx) => idx);
   if (poolIndices.length === 0) return false;
 
   const buckets = new Map();
   state.groups.forEach(g => buckets.set(g.id, []));
-
   poolIndices.forEach((nodeIdx, i) => {
-    const targetGrp = state.groups[i % state.groups.length];
-    buckets.get(targetGrp.id).push(nodeIdx);
+    buckets.get(state.groups[i % state.groups.length].id).push(nodeIdx);
   });
-
   buckets.forEach((indices, grpId) => {
     if (indices.length > 0) assignTasksToGroup(indices, grpId);
   });
-
   return true;
 }
 
@@ -449,7 +467,6 @@ export function getGroupBounds(groupId) {
 export function focusOnGroup(groupId) {
   const grp = state.groups.find(g => g.id === groupId);
   if (!grp) return false;
-
   state.selectedGroupId = groupId;
   window._refreshGroupDropdown?.();
 
@@ -460,16 +477,12 @@ export function focusOnGroup(groupId) {
   }
 
   if (!state.savedViewBeforeZoom) {
-    state.savedViewBeforeZoom = {
-      scale: state.view.scale,
-      panX: state.view.panX,
-      panY: state.view.panY
-    };
+    state.savedViewBeforeZoom = { scale: state.view.scale, panX: state.view.panX, panY: state.view.panY };
   }
 
   const fitScaleX = (window.innerWidth * 0.58) / Math.max(bounds.width, 260);
   const fitScaleY = (window.innerHeight * 0.58) / Math.max(bounds.height, 180);
-  const targetScale = Math.min(Math.max(0.55, Math.min(fitScaleX, fitScaleY)), 1.35);
+  const targetScale = Math.min(Math.max(0.15, Math.min(fitScaleX, fitScaleY)), 1.35);
 
   state.view.scale = targetScale;
   state.view.panX = window.innerWidth / 2 - bounds.cx * targetScale;
@@ -486,11 +499,7 @@ export function focusOnNode(nodeId) {
   if (!node) return;
 
   if (!state.savedViewBeforeZoom) {
-    state.savedViewBeforeZoom = {
-      scale: state.view.scale,
-      panX: state.view.panX,
-      panY: state.view.panY
-    };
+    state.savedViewBeforeZoom = { scale: state.view.scale, panX: state.view.panX, panY: state.view.panY };
   }
 
   state.focusedNodeId = nodeId;
@@ -517,20 +526,16 @@ export function zoomOutRestore() {
     state.view.panX = state.savedViewBeforeZoom.panX;
     state.view.panY = state.savedViewBeforeZoom.panY;
     state.savedViewBeforeZoom = null;
+    applyTransform(true);
+    renderCanvas();
   } else {
-    state.view.scale = Math.max(0.55, state.view.scale - 0.3);
-    state.view.panX = 0;
-    state.view.panY = 0;
+    fitAllNodesInViewport();
   }
-  applyTransform(true);
-  renderCanvas();
 }
 
 export function connectNodeIds(idA, idB) {
   if (!idA || !idB || idA === idB) return false;
-  const exists = state.connections.some(
-    c => (c.from === idA && c.to === idB) || (c.from === idB && c.to === idA)
-  );
+  const exists = state.connections.some(c => (c.from === idA && c.to === idB) || (c.from === idB && c.to === idA));
   if (!exists) {
     state.connections.push({ from: idA, to: idB });
     return true;
@@ -540,9 +545,7 @@ export function connectNodeIds(idA, idB) {
 
 export function disconnectNodeIds(idA, idB) {
   const before = state.connections.length;
-  state.connections = state.connections.filter(
-    c => !((c.from === idA && c.to === idB) || (c.from === idB && c.to === idA))
-  );
+  state.connections = state.connections.filter(c => !((c.from === idA && c.to === idB) || (c.from === idB && c.to === idA)));
   return state.connections.length !== before;
 }
 
@@ -559,19 +562,14 @@ export function deleteNodeAndBridge(nodeId) {
   const targetNode = state.nodes[idx];
   const sameGroupAfter = state.nodes.slice(idx + 1).find(n => (n.groupId || null) === (targetNode.groupId || null));
   const nextNode = sameGroupAfter || state.nodes[idx + 1] || null;
-
-  const incomingSources = state.connections
-    .filter(c => c.to === nodeId)
-    .map(c => c.from);
+  const incomingSources = state.connections.filter(c => c.to === nodeId).map(c => c.from);
 
   state.nodes.splice(idx, 1);
   state.connections = state.connections.filter(c => c.from !== nodeId && c.to !== nodeId);
 
   if (nextNode) {
     incomingSources.forEach(srcId => {
-      if (srcId !== nextNode.id) {
-        connectNodeIds(srcId, nextNode.id);
-      }
+      if (srcId !== nextNode.id) connectNodeIds(srcId, nextNode.id);
     });
   }
 
@@ -585,19 +583,20 @@ export function reorderNodesLayout(topology = state.activeTopology) {
   const n = state.nodes.length;
   if (n === 0) return;
 
-  const centerX = Math.max(640, window.innerWidth / 2);
-  const centerY = Math.max(380, window.innerHeight / 2);
+  const centerX = 0;
+  const centerY = 0;
 
   if (topology === 'circle') {
-    const radius = Math.max(175, n * 34);
+    const minArcSpacing = 240;
+    const radius = Math.max(190, Math.round((n * minArcSpacing) / (Math.PI * 2)));
     state.nodes.forEach((node, idx) => {
       const angle = (idx / n) * Math.PI * 2 - Math.PI / 2;
       node.x = Math.round(centerX + radius * Math.cos(angle) - 95);
       node.y = Math.round(centerY + radius * Math.sin(angle) - 40);
     });
   } else if (topology === 'rectangle') {
-    const width = Math.max(480, n * 65);
-    const height = Math.max(300, n * 42);
+    const width = Math.max(540, n * 68);
+    const height = Math.max(340, n * 44);
     const perimeter = 2 * (width + height);
     state.nodes.forEach((node, idx) => {
       const dist = (idx / n) * perimeter;
@@ -614,54 +613,39 @@ export function reorderNodesLayout(topology = state.activeTopology) {
     let row = 0;
     const gapX = 230;
     const gapY = 125;
+    const totalRows = Math.ceil((-1 + Math.sqrt(1 + 8 * n)) / 2);
+    const startY = -((totalRows - 1) * gapY) / 2;
+
     while (idx < n) {
       const itemsInRow = row + 1;
       const rowWidth = (itemsInRow - 1) * gapX;
       for (let c = 0; c < itemsInRow && idx < n; c++) {
         state.nodes[idx].x = Math.round(centerX - rowWidth / 2 + c * gapX - 95);
-        state.nodes[idx].y = Math.round(130 + row * gapY);
+        state.nodes[idx].y = Math.round(startY + row * gapY - 40);
         idx++;
       }
       row++;
     }
   } else {
-    let currentY = 135;
-    const startX = 300;
+    const cols = Math.max(2, Math.ceil(Math.sqrt(n)));
+    const rows = Math.ceil(n / cols);
     const gapX = 245;
-    const rowGapY = 140;
+    const gapY = 135;
+    const totalW = (cols - 1) * gapX;
+    const totalH = (rows - 1) * gapY;
 
-    const looseNodes = state.nodes.filter(nd => !nd.groupId);
-    if (looseNodes.length > 0) {
-      const maxPerRow = 4;
-      looseNodes.forEach((node, i) => {
-        const r = Math.floor(i / maxPerRow);
-        const c = i % maxPerRow;
-        node.x = startX + c * gapX;
-        node.y = currentY + r * rowGapY;
-      });
-      currentY += Math.ceil(looseNodes.length / maxPerRow) * rowGapY + 55;
-    }
-
-    state.groups.forEach(grp => {
-      const grpNodes = state.nodes.filter(nd => nd.groupId === grp.id);
-      if (grpNodes.length === 0) return;
-      const maxPerRow = 4;
-      grpNodes.forEach((node, i) => {
-        const r = Math.floor(i / maxPerRow);
-        const c = i % maxPerRow;
-        node.x = startX + c * gapX;
-        node.y = currentY + r * rowGapY;
-      });
-      currentY += Math.ceil(grpNodes.length / maxPerRow) * rowGapY + 65;
+    state.nodes.forEach((node, idx) => {
+      const row = Math.floor(idx / cols);
+      const col = idx % cols;
+      const effectiveCol = row % 2 === 0 ? col : cols - 1 - col;
+      node.x = Math.round(centerX - totalW / 2 + effectiveCol * gapX - 95);
+      node.y = Math.round(centerY - totalH / 2 + row * gapY - 40);
     });
   }
 
-  state.view.scale = 1;
-  state.view.panX = 0;
-  state.view.panY = 0;
   state.savedViewBeforeZoom = null;
-  applyTransform(true);
   renderCanvas();
+  fitAllNodesInViewport();
   setTimeout(renderConnections, 420);
 }
 
@@ -672,6 +656,7 @@ function normalizeUrl(raw) {
 }
 
 export function renderCanvas() {
+  ensureOriginDot();
   document.querySelectorAll('.task-node').forEach(el => el.remove());
 
   state.nodes.forEach((node, index) => {
@@ -784,9 +769,7 @@ export function renderCanvas() {
 
       const urlInput = el.querySelector('.node-link-input');
       if (urlInput) {
-        urlInput.addEventListener('input', (e) => {
-          node.url = e.target.value;
-        });
+        urlInput.addEventListener('input', (e) => { node.url = e.target.value; });
         urlInput.addEventListener('keydown', (e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
@@ -847,26 +830,17 @@ function appendSidebarNodeRow(container, node, globalIndex, indented = false) {
     deleteNodeAndBridge(node.id);
   });
 
-  item.addEventListener('dragstart', () => {
-    draggedListId = node.id;
-  });
-
+  item.addEventListener('dragstart', () => { draggedListId = node.id; });
   item.addEventListener('dragover', (e) => {
     e.preventDefault();
     if (draggedListId !== node.id) item.classList.add('drag-over');
   });
-
-  item.addEventListener('dragleave', () => {
-    item.classList.remove('drag-over');
-  });
-
+  item.addEventListener('dragleave', () => { item.classList.remove('drag-over'); });
   item.addEventListener('drop', (e) => {
     e.preventDefault();
     item.classList.remove('drag-over');
     if (draggedListId && draggedListId !== node.id) {
-      if (connectNodeIds(draggedListId, node.id)) {
-        renderConnections();
-      }
+      if (connectNodeIds(draggedListId, node.id)) renderConnections();
     }
     draggedListId = null;
   });
@@ -875,6 +849,7 @@ function appendSidebarNodeRow(container, node, globalIndex, indented = false) {
 }
 
 export function renderSidebarList() {
+  if (!nodeListEl) return;
   nodeListEl.innerHTML = '';
 
   const looseNodes = state.nodes
@@ -952,6 +927,7 @@ export function renderSidebarList() {
 }
 
 export function renderConnections() {
+  if (!svgLayer || !world) return;
   svgLayer.innerHTML = '';
   const defaultLineColor = getContrastIsDark(state.bgColor) ? '#00e5ff' : '#0b0b0e';
 
@@ -1039,6 +1015,7 @@ export function renderConnections() {
 
     const fromNode = state.nodes.find(n => n.id === conn.from);
     const toNode = state.nodes.find(n => n.id === conn.to);
+    if (!fromNode || !toNode) return;
 
     const x1 = fromNode.x + fromEl.offsetWidth / 2 + 5000;
     const y1 = fromNode.y + fromEl.offsetHeight / 2 + 5000;

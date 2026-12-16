@@ -5,6 +5,8 @@ import {
   focusOnNode,
   focusOnGroup,
   zoomOutRestore,
+  recenterToOrigin,
+  deleteAllCanvasTasks,
   expandWorkspace,
   contractWorkspace,
   kickEverythingOutOfGroups,
@@ -27,10 +29,11 @@ import { playSequence, pauseSequence } from './animator.js';
 import { downloadFullCanvasMapPNG } from './share.js';
 
 const WORD_NUMS = {
-  one: 1, won: 1, two: 2, to: 2, too: 2, three: 3, four: 4, for: 4, five: 5,
+  zero: 0, one: 1, won: 1, two: 2, to: 2, too: 2, three: 3, four: 4, for: 4, five: 5,
   six: 6, seven: 7, eight: 8, ate: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
-  sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20
+  sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+  thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100
 };
 
 let recognition = null;
@@ -50,10 +53,9 @@ export function initVoiceModule(updateProgressFn) {
   const micWidget = document.getElementById('voice-widget');
 
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-  if (!SpeechRecognition) {
-    statusEl.textContent = 'Unsupported browser (use Chrome/Edge)';
-    toggleBtn.disabled = true;
+  if (!SpeechRecognition || !toggleBtn || !statusEl) {
+    if (statusEl) statusEl.textContent = 'Unsupported browser (use Chrome/Edge)';
+    if (toggleBtn) toggleBtn.disabled = true;
     return;
   }
 
@@ -65,7 +67,7 @@ export function initVoiceModule(updateProgressFn) {
     rec.lang = 'en-IN';
 
     rec.onstart = () => {
-      micWidget.classList.add('listening');
+      micWidget?.classList.add('listening');
       toggleBtn.textContent = 'Mic ON';
       toggleBtn.classList.add('active');
     };
@@ -84,7 +86,7 @@ export function initVoiceModule(updateProgressFn) {
       const transcript = combined.trim();
       if (!transcript) return;
 
-      showTranscriptFeedback(`Heard: "${transcript}"`, feedbackEl);
+      if (feedbackEl) showTranscriptFeedback(`Heard: "${transcript}"`, feedbackEl);
       const liveCreateEl = document.getElementById('vcreate-live-status');
       if (liveCreateEl) liveCreateEl.textContent = `Heard: "${transcript}"`;
 
@@ -92,16 +94,14 @@ export function initVoiceModule(updateProgressFn) {
       if (hasFinal) {
         processVoiceCommand(transcript);
       } else {
-        commandDebounceTimer = setTimeout(() => {
-          processVoiceCommand(transcript);
-        }, 420);
+        commandDebounceTimer = setTimeout(() => processVoiceCommand(transcript), 420);
       }
     };
 
     rec.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         isMicOn = false;
-        micWidget.classList.remove('listening');
+        micWidget?.classList.remove('listening');
         toggleBtn.textContent = 'Mic Blocked';
         toggleBtn.classList.remove('active');
         statusEl.textContent = 'Allow mic permission in address bar';
@@ -122,7 +122,7 @@ export function initVoiceModule(updateProgressFn) {
           } catch (_) {}
         }, 100);
       } else {
-        micWidget.classList.remove('listening');
+        micWidget?.classList.remove('listening');
         toggleBtn.textContent = 'Mic OFF';
         toggleBtn.classList.remove('active');
         statusEl.textContent = 'Session-only • No audio saved';
@@ -145,22 +145,24 @@ export async function startVoiceMic() {
   const toggleBtn = document.getElementById('mic-toggle-btn');
   const micWidget = document.getElementById('voice-widget');
 
-  if (isMicOn) return;
+  if (isMicOn || !window._createVoiceRecognizer) return;
 
   try {
     micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const track = micStream.getAudioTracks()[0];
     const micLabel = track && track.label ? track.label.slice(0, 26) : 'Active Mic';
-    statusEl.textContent = `Listening (${micLabel})`;
-  } catch (err) {
-    statusEl.textContent = 'Mic access denied or no mic found';
+    if (statusEl) statusEl.textContent = `Listening (${micLabel})`;
+  } catch (_) {
+    if (statusEl) statusEl.textContent = 'Mic access denied or no mic found';
     return;
   }
 
   isMicOn = true;
-  micWidget.classList.add('listening');
-  toggleBtn.textContent = 'Mic ON';
-  toggleBtn.classList.add('active');
+  micWidget?.classList.add('listening');
+  if (toggleBtn) {
+    toggleBtn.textContent = 'Mic ON';
+    toggleBtn.classList.add('active');
+  }
 
   try {
     recognition = window._createVoiceRecognizer();
@@ -181,19 +183,19 @@ export function stopVoiceMic() {
   const micWidget = document.getElementById('voice-widget');
   const toggleBtn = document.getElementById('mic-toggle-btn');
   const statusEl = document.getElementById('mic-status-text');
-  micWidget.classList.remove('listening');
-  toggleBtn.textContent = 'Mic OFF';
-  toggleBtn.classList.remove('active');
-  statusEl.textContent = 'Session-only • No audio saved';
+  micWidget?.classList.remove('listening');
+  if (toggleBtn) {
+    toggleBtn.textContent = 'Mic OFF';
+    toggleBtn.classList.remove('active');
+  }
+  if (statusEl) statusEl.textContent = 'Session-only • No audio saved';
 }
 
 function showTranscriptFeedback(msg, el) {
   el.textContent = msg;
   el.classList.remove('hidden');
   clearTimeout(el._hideTimer);
-  el._hideTimer = setTimeout(() => {
-    el.classList.add('hidden');
-  }, 3200);
+  el._hideTimer = setTimeout(() => el.classList.add('hidden'), 3200);
 }
 
 function normalizeSpokenNumbers(text) {
@@ -201,7 +203,14 @@ function normalizeSpokenNumbers(text) {
     .replace(/\b(please|kindly|can you|could you|just|hey|uh|um|like)\b/g, ' ')
     .replace(/\b(to|into|in|inside|with)\s+group\b/g, ' PREP_GROUP')
     .replace(/\bmove\s+to\s+(the\s+)?(left|right|up|down)\b/g, 'move $2')
+    .replace(/\bfrom\s+(?:task\s+|node\s+|group\s+)?(\d+|[a-z]+)\s+(?:to|through)\s+(?:task\s+|node\s+|group\s+)?(\d+|[a-z]+)\b/g, (m) => {
+      return m.replace(/\s+(?:to|through)\s+/, ' RANGE_TO ');
+    })
     .replace(/(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:to|through)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)/g, '$1 RANGE_TO $2');
+
+  out = out.replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\s+(one|two|three|four|five|six|seven|eight|nine)\b/g, (_, t, o) => {
+    return String(WORD_NUMS[t] + WORD_NUMS[o]);
+  });
 
   Object.entries(WORD_NUMS).forEach(([word, num]) => {
     const regex = new RegExp(`\\b${word}\\b`, 'g');
@@ -240,13 +249,11 @@ function expandNumericToken(numStr, total) {
 function findGroupByToken(rawGroupToken) {
   const clean = cleanText(rawGroupToken);
   if (!clean) return null;
-
   const numMatch = clean.match(/\b(\d+)\b/);
   if (numMatch) {
     const id = parseInt(numMatch[1], 10);
     return state.groups.find(g => g.id === id) || { id, _virtual: true };
   }
-
   return state.groups.find(g => cleanText(g.name) === clean || cleanText(g.name).includes(clean)) || null;
 }
 
@@ -256,15 +263,16 @@ function resolveOrderedTargetIndices(rawPayload) {
   const total = state.nodes.length;
   if (!rawPayload || total === 0) return ordered;
 
-  const segments = rawPayload.split(/(?:,|\band\b|&|\bplus\b|\bthen\b)/i);
+  const cleanedPayload = rawPayload.replace(/\bfrom\b/gi, ' ').trim();
+  const segments = cleanedPayload.split(/(?:,|\band\b|&|\bplus\b|\bthen\b)/i);
   segments.forEach(rawSeg => {
     const seg = rawSeg.trim();
     if (!seg) return;
 
-    const rangeMatch = seg.match(/\b(\d+)\s*(?:to|through|-)\s*(\d+)\b/);
+    const rangeMatch = seg.match(/\b(?:task\s+|node\s+)?(\d+)\s*(?:to|through|-)\s*(?:task\s+|node\s+)?(\d+)\b/);
     if (rangeMatch) {
       const lo = Math.min(parseInt(rangeMatch[1], 10), parseInt(rangeMatch[2], 10));
-      const hi = Math.max(parseInt(rangeMatch[1], 10), parseInt(rangeMatch[2], 10));
+      const hi = Math.min(total, Math.max(parseInt(rangeMatch[1], 10), parseInt(rangeMatch[2], 10)));
       for (let i = lo; i <= hi; i++) {
         if (i >= 1 && i <= total && !seen.has(i - 1)) {
           seen.add(i - 1);
@@ -287,9 +295,7 @@ function resolveOrderedTargetIndices(rawPayload) {
       return;
     }
 
-    const phrase = cleanText(
-      seg.replace(/\b(task|tasks|node|nodes|number|the|my|a|an)\b/g, ' ')
-    );
+    const phrase = cleanText(seg.replace(/\b(task|tasks|node|nodes|number|the|my|a|an)\b/g, ' '));
     if (phrase.length < 2) return;
 
     const exactMatches = [];
@@ -306,9 +312,7 @@ function resolveOrderedTargetIndices(rawPayload) {
     const cmdWords = phrase.split(' ');
     state.nodes.forEach((node, idx) => {
       const titleWords = cleanText(node.title).split(' ');
-      if (cmdWords.every(w => titleWords.includes(w))) {
-        candidateMatches.push(idx);
-      }
+      if (cmdWords.every(w => titleWords.includes(w))) candidateMatches.push(idx);
     });
     if (candidateMatches.length === 1 && !seen.has(candidateMatches[0])) {
       seen.add(candidateMatches[0]);
@@ -321,7 +325,7 @@ function resolveOrderedTargetIndices(rawPayload) {
 
 function resolveTargetIndices(rawSegment) {
   const matched = new Set();
-  const seg = rawSegment.trim();
+  const seg = rawSegment.replace(/\bfrom\b/gi, ' ').trim();
   const total = state.nodes.length;
   if (!seg || total === 0) return matched;
 
@@ -339,7 +343,7 @@ function resolveTargetIndices(rawSegment) {
     return matched;
   }
 
-  const rangeRegex = /\b(\d+)\s*(?:to|through|-)\s*(\d+)\b/g;
+  const rangeRegex = /\b(?:task\s+|node\s+)?(\d+)\s*(?:to|through|-)\s*(?:task\s+|node\s+)?(\d+)\b/g;
   let rangeMatch;
   let foundNumeric = false;
   while ((rangeMatch = rangeRegex.exec(seg)) !== null) {
@@ -347,7 +351,7 @@ function resolveTargetIndices(rawSegment) {
     const start = parseInt(rangeMatch[1], 10);
     const end = parseInt(rangeMatch[2], 10);
     const lo = Math.min(start, end);
-    const hi = Math.max(start, end);
+    const hi = Math.min(total, Math.max(start, end));
     for (let i = lo; i <= hi; i++) {
       if (i >= 1 && i <= total) matched.add(i - 1);
     }
@@ -362,9 +366,7 @@ function resolveTargetIndices(rawSegment) {
 
   if (foundNumeric) return matched;
 
-  const phrase = cleanText(
-    seg.replace(/\b(task|tasks|node|nodes|number|mark|set|as|the|my|a|an|both|is|are)\b/g, ' ')
-  );
+  const phrase = cleanText(seg.replace(/\b(task|tasks|node|nodes|number|mark|set|as|the|my|a|an|both|is|are)\b/g, ' '));
   if (phrase.length < 2) return matched;
 
   const exactMatches = [];
@@ -380,21 +382,15 @@ function resolveTargetIndices(rawSegment) {
   const cmdWords = phrase.split(' ');
   state.nodes.forEach((node, idx) => {
     const titleWords = cleanText(node.title).split(' ');
-    if (cmdWords.every(w => titleWords.includes(w))) {
-      candidateMatches.push(idx);
-    }
+    if (cmdWords.every(w => titleWords.includes(w))) candidateMatches.push(idx);
   });
-  if (candidateMatches.length === 1) {
-    matched.add(candidateMatches[0]);
-  }
+  if (candidateMatches.length === 1) matched.add(candidateMatches[0]);
 
   return matched;
 }
 
 function parseStagedTaskPayload(rawAfterCreate) {
-  let text = rawAfterCreate
-    .replace(/^(?:a\s+|an\s+|the\s+|new\s+)?(?:task|tasks|node|nodes|item|items)?\s*/i, '')
-    .trim();
+  let text = rawAfterCreate.replace(/^(?:a\s+|an\s+|the\s+|new\s+)?(?:task|tasks|node|nodes|item|items)?\s*/i, '').trim();
 
   let targetGroupId = null;
   const grpTailMatch = text.match(/\b(?:inside|in|into|to|under)\s+group(?:\s+(\d+))?\s*$/i);
@@ -414,13 +410,11 @@ function parseStagedTaskPayload(rawAfterCreate) {
   return { items, targetGroupId };
 }
 
-// Parse spatial movement commands:
-// e.g. "move banana down 10 steps", "move banana down a little bit", "move group 5 right far away"
 function parseMoveCommand(normalized) {
   const moveMatch = normalized.match(/\bmove\s+(.+)$/);
   if (!moveMatch) return null;
 
-  let body = moveMatch[1].trim();
+  const body = moveMatch[1].trim();
   let dir = null;
 
   if (/\b(up|upward|upwards|above|top)\b/.test(body)) dir = 'up';
@@ -430,20 +424,18 @@ function parseMoveCommand(normalized) {
 
   if (!dir) return null;
 
-  // Determine distance magnitude in pixels
-  let pixels = 140; // default medium move
+  let pixels = 140;
   const stepsMatch = body.match(/\b(\d+)\s*(?:step|steps|unit|units|block|blocks)\b/);
   if (stepsMatch) {
     pixels = Math.max(20, parseInt(stepsMatch[1], 10) * 22);
   } else if (/\b(a\s+little(\s+bit)?|little(\s+bit)?|slightly|tiny\s+bit)\b/.test(body)) {
-    pixels = 45; // 1-2 units
+    pixels = 45;
   } else if (/\b(a\s+bit|bit)\b/.test(body)) {
     pixels = 105;
   } else if (/\b(far(\s+away)?|way\s+out|a\s+lot|much)\b/.test(body)) {
     pixels = 340;
   }
 
-  // Strip direction and distance modifiers to isolate the target task or group
   const targetStr = body
     .replace(/\b(\d+)\s*(?:step|steps|unit|units|block|blocks)\b/g, ' ')
     .replace(/\b(a\s+little(\s+bit)?|little(\s+bit)?|slightly|tiny\s+bit|a\s+bit|bit|far(\s+away)?|way\s+out|a\s+lot|much)\b/g, ' ')
@@ -455,7 +447,6 @@ function parseMoveCommand(normalized) {
 
   const dx = dir === 'right' ? pixels : dir === 'left' ? -pixels : 0;
   const dy = dir === 'down' ? pixels : dir === 'up' ? -pixels : 0;
-
   return { targetStr, dx, dy, dir, pixels };
 }
 
@@ -463,7 +454,6 @@ function handleCanvasControlCommands(normalized) {
   const vcreateModal = document.getElementById('voice-create-modal');
   const isQuickCreateOpen = vcreateModal && !vcreateModal.classList.contains('hidden');
 
-  // 0. APPROVE / DENY FOR CREATION BAR STAGING
   if (/\b(approve|approved|confirm|accept|create it|build it|haan|yes)\b/.test(normalized) && !/\bcreate\s+task/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:sc-approve', 1300)) return true;
     window._approveCreationBar?.();
@@ -476,7 +466,19 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 1. CLOSE GUIDE ("close guide", "hide guide", "guide band karo")
+  if (/\b(recenter everything|recenter|re centre everything|re centre|back to origin|go to origin|center origin)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:recenter-origin', 1400)) return true;
+    recenterToOrigin();
+    return true;
+  }
+
+  if (/\b(delete all tasks|delete all|clear all tasks|remove all tasks|wipe canvas|delete everything)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:stage-delete-all', 1500)) return true;
+    window._showSoloPanel?.('creation');
+    window._stageDeleteAllConfirmation?.();
+    return true;
+  }
+
   if (/\b(close guide|hide guide|close voice guide|close command guide|guide band karo)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:close-guide', 1300)) return true;
     document.getElementById('voice-vocab-drawer')?.classList.add('hidden');
@@ -486,7 +488,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 2. SPATIAL MOVE COMMANDS ("move banana down 10 steps", "move group 5 right far away")
   const moveCmd = parseMoveCommand(normalized);
   if (moveCmd) {
     const key = `cmd:move:${moveCmd.targetStr}:${moveCmd.dir}:${moveCmd.pixels}`;
@@ -495,9 +496,7 @@ function handleCanvasControlCommands(normalized) {
     const grpMatch = moveCmd.targetStr.match(/^group\s+(.+)$/);
     if (grpMatch) {
       const grp = findGroupByToken(grpMatch[1]);
-      if (grp && !grp._virtual) {
-        moveGroupByDelta(grp.id, moveCmd.dx, moveCmd.dy);
-      }
+      if (grp && !grp._virtual) moveGroupByDelta(grp.id, moveCmd.dx, moveCmd.dy);
       return true;
     }
 
@@ -508,7 +507,6 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 3. EXPAND / CONTRACT / KICK EVERYTHING OUT
   if (/\b(expand|spread out|expand workspace|expand all|expand groups)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:expand', 1400)) return true;
     expandWorkspace();
@@ -527,7 +525,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 4. CREATE TASK / CREATION BAR STAGING
   if (/^(?:create|make|banao)\s+(?:a\s+|an\s+|the\s+|new\s+)?(?:task|tasks|node)?$/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:open-vcreate', 1500)) return true;
     window._showSoloPanel?.('creation');
@@ -537,7 +534,7 @@ function handleCanvasControlCommands(normalized) {
   }
 
   const createWithPayloadMatch = normalized.match(/^(?:create|make)\s+(.+)$/);
-  if (createWithPayloadMatch && !/^group\b/.test(createWithPayloadMatch[1])) {
+  if (createWithPayloadMatch && !/^(?:from\s+)?group\b/.test(createWithPayloadMatch[1])) {
     const { items, targetGroupId } = parseStagedTaskPayload(createWithPayloadMatch[1]);
     if (items.length > 0 && shouldExecuteDeduplicated(`cmd:stage:${items.join(',')}:${targetGroupId}`, 1500)) {
       window._showSoloPanel?.('creation');
@@ -556,14 +553,12 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 5. TURN OFF MIC
   if (/\b(turn off mic|mic off|stop listening|mic band karo|disable mic|close mic)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:mic-off', 1500)) return true;
     stopVoiceMic();
     return true;
   }
 
-  // 6. GRANULAR SOLO PANEL REVEALS & GLOBAL CONTROLS TOGGLE
   if (/\b(hide (all )?controls|controls chupao|controls band karo)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:hud-hide', 1400)) return true;
     window._setHudVisible?.(false);
@@ -574,29 +569,21 @@ function handleCanvasControlCommands(normalized) {
     window._setHudVisible?.(true);
     return true;
   }
-
-  // Solo: Show Voice Control only
   if (/\b(show voice control|open voice control|show mic control)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:solo-voice', 1400)) return true;
     window._showSoloPanel?.('voice');
     return true;
   }
-
-  // Solo: Show Toolbar only
   if (/\b(show toolbar|open toolbar|show side toolbar|show sidebar)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:solo-toolbar', 1400)) return true;
     window._showSoloPanel?.('toolbar');
     return true;
   }
-
-  // Solo: Show Focus Timer only
   if (/\b(show focus timer|open focus timer|show timer|show pomodoro)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:solo-timer', 1400)) return true;
     window._showSoloPanel?.('timer');
     return true;
   }
-
-  // Solo: Show Creation Bar only
   if (/\b(show creation bar|open creation bar)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:solo-creation', 1400)) return true;
     window._showSoloPanel?.('creation');
@@ -609,7 +596,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 7. PROGRESS BAR & FILTERED VIEWS (USES SOLO REVEAL SO ONLY PROGRESS BAR OPENS IF HUD WAS HIDDEN)
   const progressWidget = document.getElementById('progress-widget');
   if (/\b(progression bar band karo|progress bar band karo|turn off (the )?progress(ion)? bar|hide progress(ion)?( bar)?|close progress(ion)?( bar)?)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:progress-close')) return true;
@@ -635,7 +621,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 8. RENAME GROUP OR RENAME TASK
   const renameGroupDirectMatch = normalized.match(/\brename\s+(?:the\s+)?group\s+(\d+)\s+(?:to|as)\s+(.+)$/);
   if (renameGroupDirectMatch) {
     const gId = parseInt(renameGroupDirectMatch[1], 10);
@@ -668,13 +653,10 @@ function handleCanvasControlCommands(normalized) {
   const renameTaskFocusMatch = normalized.match(/\brename\s+(?:the\s+)?(?:task|node)(?:\s+(\d+))?$/);
   if (renameTaskFocusMatch) {
     const idx = renameTaskFocusMatch[1] ? parseInt(renameTaskFocusMatch[1], 10) - 1 : 0;
-    if (shouldExecuteDeduplicated(`cmd:rename-task-focus:${idx}`, 1600)) {
-      renameTaskNode(idx, null);
-    }
+    if (shouldExecuteDeduplicated(`cmd:rename-task-focus:${idx}`, 1600)) renameTaskNode(idx, null);
     return true;
   }
 
-  // 9. GROUP COMMANDS
   if (/\b(don'?t show groups|do not show groups|hide groups|groups chupao|hide group outlines)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:groups-hide', 1400)) return true;
     state.showGroupVisuals = false;
@@ -715,9 +697,7 @@ function handleCanvasControlCommands(normalized) {
     const gId = delGroupWithTasksMatch[1]
       ? parseInt(delGroupWithTasksMatch[1], 10)
       : (state.selectedGroupId || (state.groups[state.groups.length - 1]?.id));
-    if (gId && shouldExecuteDeduplicated(`cmd:del-grp-tasks:${gId}`, 1600)) {
-      deleteGroupById(gId, true);
-    }
+    if (gId && shouldExecuteDeduplicated(`cmd:del-grp-tasks:${gId}`, 1600)) deleteGroupById(gId, true);
     return true;
   }
 
@@ -726,9 +706,7 @@ function handleCanvasControlCommands(normalized) {
     const gId = delGroupOnlyMatch[1]
       ? parseInt(delGroupOnlyMatch[1], 10)
       : (state.selectedGroupId || (state.groups[state.groups.length - 1]?.id));
-    if (gId && shouldExecuteDeduplicated(`cmd:del-grp:${gId}`, 1600)) {
-      deleteGroupById(gId, false);
-    }
+    if (gId && shouldExecuteDeduplicated(`cmd:del-grp:${gId}`, 1600)) deleteGroupById(gId, false);
     return true;
   }
 
@@ -739,15 +717,31 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  const assignGroupByNumMatch = normalized.match(/\b(?:add|move|put|assign)\s+(?:the\s+)?(.+?)\s+(?:to|into|in|inside)\s+(?:the\s+)?group(?:\s+(\d+))?\b/);
-  if (assignGroupByNumMatch) {
+  const assignGroupByNumMatch = normalized.match(/\b(?:add|move|put|assign)\s+(?:from\s+)?(?:the\s+)?(.+?)\s+(?:to|into|in|inside)\s+(?:the\s+)?group(?:\s+(\d+))?\b/);
+  if (assignGroupByNumMatch && !/^group\b/.test(assignGroupByNumMatch[1].trim())) {
     const targets = resolveOrderedTargetIndices(assignGroupByNumMatch[1]);
     const targetGrpId = assignGroupByNumMatch[2]
       ? parseInt(assignGroupByNumMatch[2], 10)
       : (state.selectedGroupId || state.groups[state.groups.length - 1]?.id || 1);
-    if (targets.length > 0 && shouldExecuteDeduplicated(`cmd:assign-grp:${targets.join(',')}:${targetGrpId}`, 1600)) {
+    if (targets.length > 0 && shouldExecuteDeduplicated(`cmd:assign-grp:${targets.length}:${targets[0]}:${targetGrpId}`, 1600)) {
       state.showGroupVisuals = true;
       assignTasksToGroup(targets, targetGrpId);
+    }
+    return true;
+  }
+
+  const addGroupRangeMatch = normalized.match(/\b(?:add|create|new|make)\s+from\s+group\s+(\d+)\s+(?:to|through|-)\s+(?:group\s+)?(\d+)\b/);
+  if (addGroupRangeMatch) {
+    const startG = parseInt(addGroupRangeMatch[1], 10);
+    const endG = parseInt(addGroupRangeMatch[2], 10);
+    const lo = Math.max(1, Math.min(startG, endG));
+    const hi = Math.min(200, Math.max(startG, endG));
+    if (shouldExecuteDeduplicated(`cmd:add-grp-range:${lo}:${hi}`, 1600)) {
+      window._showSoloPanel?.('toolbar');
+      state.showGroupVisuals = true;
+      for (let g = lo; g <= hi; g++) {
+        if (!state.groups.some(existing => existing.id === g)) createNewGroup(g);
+      }
     }
     return true;
   }
@@ -762,7 +756,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 10. SWITCH PALETTE / COLOR
   const colorNumMatch = normalized.match(/\b(?:switch\s+to\s+|change\s+to\s+|set\s+|select\s+)?(?:the\s+)?(?:color|colour|palette|theme)\s+(\d+)\b/);
   if (colorNumMatch) {
     const idx = parseInt(colorNumMatch[1], 10) - 1;
@@ -782,8 +775,7 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 11. DELETE TASK BY VOICE
-  const deleteMatch = normalized.match(/\b(?:delete|remove)\s+(?:the\s+)?(.+)$/);
+  const deleteMatch = normalized.match(/\b(?:delete|remove)\s+(?:from\s+)?(?:the\s+)?(.+)$/);
   if (deleteMatch) {
     const targets = resolveOrderedTargetIndices(deleteMatch[1]);
     if (targets.length > 0) {
@@ -795,7 +787,6 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 12. DISCONNECT / CONNECT NODES
   if (/\b(disconnect all|unlink all|clear all connections|remove all lines)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:disconnect-all', 1600)) return true;
     disconnectAllConnections();
@@ -834,7 +825,6 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 13. ZOOM IN & ZOOM OUT
   if (/\b(zoom out|zoom back|reset zoom|normal zoom)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:zoom-out', 1400)) return true;
     zoomOutRestore();
@@ -847,14 +837,11 @@ function handleCanvasControlCommands(normalized) {
     if (targets.size === 1) {
       const idx = Array.from(targets)[0];
       const node = state.nodes[idx];
-      if (node && shouldExecuteDeduplicated(`cmd:focus:${node.id}`, 1600)) {
-        focusOnNode(node.id);
-      }
+      if (node && shouldExecuteDeduplicated(`cmd:focus:${node.id}`, 1600)) focusOnNode(node.id);
       return true;
     }
   }
 
-  // 14. POMODORO TIMER
   const timerMinsMatch = normalized.match(/\b(?:timer chalao|start (?:the )?(?:timer|pomodoro|focus))\s+(?:for\s+)?(\d+)\s*(?:min|mins|minute|minutes)?\b/);
   if (timerMinsMatch) {
     const mins = parseInt(timerMinsMatch[1], 10);
@@ -879,43 +866,34 @@ function handleCanvasControlCommands(normalized) {
     if (startBtn && startBtn.textContent === 'Pause') startBtn.click();
     return true;
   }
-  if (/\breset\s+(the\s+)?(timer|pomodoro|focus)\b/.test(normalized)) {
+  if (/\breset\s+(?:the\s+)?(timer|pomodoro|focus)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:timer-reset')) return true;
     document.getElementById('pomo-reset-btn')?.click();
     return true;
   }
 
-  // 15. SHARE, DOWNLOAD RESULT, DOWNLOAD FULL MAP, AND CLOSE SHARE
   if (/\b(close share|close the share|share band karo|hide share)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:share-close', 1400)) return true;
     document.getElementById('share-modal')?.classList.add('hidden');
     return true;
   }
-
-  // "map" / "download map" / "export map" -> downloads full-screen PNG of the visual canvas & lines
   if (/^(?:download\s+|export\s+|save\s+)?map$/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:share-map', 2000)) return true;
     downloadFullCanvasMapPNG();
     return true;
   }
-
-  // "download result" / "share and download" -> downloads the 9:16 progress result PNG
   if (/\b(download result|save result|export result|share\s+and\s+download)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:share-download', 2200)) return true;
     document.getElementById('open-share-btn')?.click();
-    setTimeout(() => {
-      document.getElementById('share-download-btn')?.click();
-    }, 220);
+    setTimeout(() => document.getElementById('share-download-btn')?.click(), 220);
     return true;
   }
-
   if (/^(open\s+)?share(\s+modal|\s+card|\s+progress)?$/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:share-open', 1800)) return true;
     document.getElementById('open-share-btn')?.click();
     return true;
   }
 
-  // 16. ANIMATION & REORDER
   if (/\b(start|play)\s+(the\s+)?animation\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:anim-play')) return true;
     playSequence();
@@ -942,7 +920,6 @@ function handleCanvasControlCommands(normalized) {
 
 function processVoiceCommand(rawTranscript) {
   const normalized = normalizeSpokenNumbers(rawTranscript);
-
   if (handleCanvasControlCommands(normalized)) return;
 
   if (/\b(nothing done|reset all|clear all checks|undo everything|all incomplete|start over)\b/.test(normalized)) {
@@ -969,14 +946,13 @@ function processVoiceCommand(rawTranscript) {
 
   const isUndo = undoPattern.test(normalized);
   const isDone = !isUndo && donePattern.test(normalized);
-
   if (!isDone && !isUndo) return;
 
   const targetState = !isUndo;
   const matchedIndices = new Set();
 
   let payload = normalized
-    .replace(/\b(all right|alright|okay|ok|mark|set|make|is|are|as|my|the|a|an|both)\b/g, ' ')
+    .replace(/\b(all right|alright|okay|ok|from|mark|set|make|is|are|as|my|the|a|an|both)\b/g, ' ')
     .replace(undoPattern, ' ')
     .replace(donePattern, ' ')
     .replace(/\s+/g, ' ')
@@ -1000,8 +976,7 @@ function processVoiceCommand(rawTranscript) {
   } else if (/^(everything|all|all task|all node|every task|every node|whole list)$/.test(payload)) {
     state.nodes.forEach((_, idx) => matchedIndices.add(idx));
   } else {
-    const segments = payload.split(/(?:,|\band\b|&|\bplus\b)/i);
-    segments.forEach(seg => {
+    payload.split(/(?:,|\band\b|&|\bplus\b)/i).forEach(seg => {
       resolveTargetIndices(seg).forEach(i => matchedIndices.add(i));
     });
   }

@@ -20,8 +20,8 @@ export const state = {
   nextGroupId: 1,
   selectedGroupId: null,
   nodes: [
-    { id: 1, groupId: null, title: 'Add text on your own', x: 340, y: 170, color: '#2563eb', done: false },
-    { id: 2, groupId: null, title: 'Add text on your own', x: 630, y: 260, color: '#7c3aed', done: false }
+    { id: 1, groupId: null, title: 'Add text on your own', x: -230, y: -42, color: '#2563eb', done: false },
+    { id: 2, groupId: null, title: 'Add text on your own', x: 40, y: -42, color: '#7c3aed', done: false }
   ],
   connections: [{ from: 1, to: 2 }],
   nextId: 3,

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Visual Master — Control Everything With Your Voice</title>
+  <title>Clear My List Yaar — Control Everything With Your Voice</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -18,14 +18,14 @@
   <!-- HERO SECTION -->
   <section id="hero-overlay">
     <div class="hero-grid-bg"></div>
-    <button id="hero-share-btn" class="hero-top-share-btn" title="Share Visual Master link with productivity message">
+    <button id="hero-share-btn" class="hero-top-share-btn" title="Share Clear My List Yaar link with productivity message">
       &#8599; Share
     </button>
 
     <div class="hero-center-stage">
       <h1 class="hero-title">CONTROL EVERYTHING<br><span class="hero-title-accent">WITH YOUR VOICE.</span></h1>
       <p class="hero-empower-sub">
-        Restructure your life today. Make Visual Master your zero-hands task partner.
+        Restructure your life today. Make Clear My List Yaar your zero-hands task partner.
       </p>
       <div class="hero-ticker-stage">
         <div id="hero-dynamic-line" class="hero-dynamic-line">
@@ -36,11 +36,52 @@
         <button id="start-btn" class="hero-start-btn">Start Building Map &rarr;</button>
         <button id="quick-blank-btn" class="hero-secondary-btn">Open Blank Canvas</button>
       </div>
-      <div class="hero-pc-notice">
+            <div class="hero-pc-notice">
         &#128421;&#65039; Optimized for PC / Desktop use only
       </div>
+
+      <div class="hero-scroll-cue">Scroll down &darr;</div>
     </div>
+
+    <!-- SCROLLABLE DEV CREDIT FOOTER -->
+    <footer class="hero-dev-footer">
+      Created by Dev: <strong>Akshit Chibber</strong>
+    </footer>
+
+    <!-- LOWER-LEFT FLOATING GLASS TIP JAR -->
+    <button id="chai-jar-trigger" class="chai-jar-dock" title="Support the dev!">
+      <div class="jar-ribbon">Support the dev!</div>
+      <div class="glass-jar-body">
+        <div class="jar-lid"></div>
+        <div class="jar-neck"></div>
+        <div class="jar-glass">
+          <span class="paper-strip s1"></span>
+          <span class="paper-strip s2"></span>
+          <span class="paper-strip s3"></span>
+          <span class="paper-strip s4"></span>
+          <span class="jar-shine"></span>
+        </div>
+      </div>
+    </button>
   </section>
+
+  <!-- CENTER-SCREEN OPEN JAR MODAL (FAMPAY QR + CHAI NOTE) -->
+  <div id="jar-modal" class="modal-backdrop hidden">
+    <div class="jar-modal-stage">
+      <div class="jar-lid-floating" id="jar-modal-lid">
+        <div class="lid-grip"></div>
+      </div>
+
+      <div class="jar-open-card">
+        <div class="jar-card-ribbon">&#9749; CHAI TIP JAR</div>
+        <div class="jar-qr-frame">
+          <img id="fampay-qr-img" src="./Asset/QR.jpeg" onerror="this.onerror=null;this.src='./Asset/QR.jpg';" alt="FamPay QR Code" />
+        </div>
+        <p class="jar-chai-note">"Fund us a Chai: We add your name to our Jar"</p>
+        <button id="close-jar-lid-btn" class="close-lid-btn">Close Lid</button>
+      </div>
+    </div>
+  </div>
 
   <!-- MASTER TOP-CENTER HUD DROPDOWN BUTTON -->
   <button id="master-hud-toggle" class="master-hud-btn" title="Show or hide all workspace controls">
@@ -207,8 +248,8 @@
 
     <aside id="left-panel" class="hud-panel" data-panel="toolbar">
       <div class="brand-header">
-        <span>VISUAL MASTER</span>
-        <span class="version-tag">v18.0</span>
+        <span>CLEAR MY LIST YAAR</span>
+        <span class="version-tag">v19.0</span>
       </div>
       <div class="tool-row">
         <button class="tool-btn primary-tool" id="add-node-btn" title="Add Task">+ Task</button>

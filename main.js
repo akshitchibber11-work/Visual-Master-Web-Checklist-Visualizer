@@ -271,8 +271,9 @@ let hasShownMicDisclaimer = false;
 let hasShownTutorial = false;
 
 const heroOneLiners = [
-  'Control <span style="color:#4ade80;">everything</span> with your voice.',
   'Save <span style="color:#4ade80;">time.</span>',
+  'Never lose your <span style="color:#f2cd5a;">progress</span>—download <span style="color:#00e5ff;">images</span> anytime.',
+  'Control <span style="color:#4ade80;">everything</span> with your voice.',
   'Say <span style="color:#f2cd5a;">"Create task banana"</span> then <span style="color:#00e5ff;">"Approve"</span> or <span style="color:#ee6e78;">"Deny."</span>',
   'Built for <span style="color:#00e5ff;">ADHD minds</span> that move fast.',
   'Say <span style="color:#f2cd5a;">"Move banana down a little bit"</span> or <span style="color:#00e5ff;">"Move group 5 right far away."</span>',
@@ -293,11 +294,11 @@ const heroOneLiners = [
   'Switch between <span style="color:#f09bff;">12 studio themes</span> to match your vibe.',
   'Break <span style="color:#61a6f1;">impossible goals</span> into bite-sized wins.',
   'Stay <span style="color:#4ade80;">accountable</span> without heavy workspace clutter.',
-  'Your <span style="color:#00e5ff;">voice-powered second brain</span> for daily execution.',
   'Stop planning in circles—<span style="color:#4ade80;">start shipping today.</span>'
 ];
 
 let lineIndex = 0;
+dynamicLineEl.innerHTML = heroOneLiners[0];
 const tickerInterval = setInterval(() => {
   if (heroOverlay.classList.contains('hidden')) return;
   dynamicLineEl.classList.add('line-exit');
@@ -313,10 +314,10 @@ const tickerInterval = setInterval(() => {
 
 const heroShareBtn = document.getElementById('hero-share-btn');
 heroShareBtn.onclick = async () => {
-  const shareUrl = window.location.href;
-  const shareText = `Control everything with your voice! Restructure your life today with Visual Master — the zero-bloat visual node workspace & focus partner: ${shareUrl}`;
+  const shareUrl = 'https://clearmylistyaar.vercel.app';
+  const shareText = `Control everything with your voice! Restructure your life today with Clear My List Yaar — the zero-bloat visual node workspace & focus partner: ${shareUrl}`;
   if (navigator.share) {
-    try { await navigator.share({ title: 'Visual Master — Voice-Powered Task Partner', text: shareText, url: shareUrl }); return; } catch (_) {}
+    try { await navigator.share({ title: 'Clear My List Yaar — Voice-Powered Task Partner', text: shareText, url: shareUrl }); return; } catch (_) {}
   }
   try {
     await navigator.clipboard.writeText(shareText);
@@ -324,7 +325,7 @@ heroShareBtn.onclick = async () => {
     heroShareBtn.style.background = '#4ade80';
     setTimeout(() => { heroShareBtn.innerHTML = '&#8599; Share'; heroShareBtn.style.background = '#f2cd5a'; }, 2000);
   } catch (_) {
-    prompt('Copy and share Visual Master:', shareText);
+    prompt('Copy and share Clear My List Yaar:', shareText);
   }
 };
 
@@ -623,3 +624,24 @@ initShareModal();
 initVoiceModule((celebrate) => updateProgressUI(celebrate));
 renderCanvas();
 updateProgressUI(false);
+// --- 13. FLOATING GLASS CHAI JAR & LID-OPENING MODAL ---
+const chaiJarTrigger = document.getElementById('chai-jar-trigger');
+const jarModal = document.getElementById('jar-modal');
+const jarModalLid = document.getElementById('jar-modal-lid');
+const closeJarLidBtn = document.getElementById('close-jar-lid-btn');
+
+if (chaiJarTrigger && jarModal) {
+  chaiJarTrigger.onclick = () => {
+    chaiJarTrigger.classList.add('jar-hidden-dock');
+    jarModalLid.classList.remove('lid-closed');
+    jarModal.classList.remove('hidden');
+  };
+
+  closeJarLidBtn.onclick = () => {
+    jarModalLid.classList.add('lid-closed');
+    setTimeout(() => {
+      jarModal.classList.add('hidden');
+      chaiJarTrigger.classList.remove('jar-hidden-dock');
+    }, 280);
+  };
+}

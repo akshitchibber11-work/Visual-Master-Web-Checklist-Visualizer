@@ -22,7 +22,7 @@ export function initShareModal() {
     canvas.height = 960;
     renderStorySnapshot(ctx, canvas);
     const link = document.createElement('a');
-    link.download = `visual-master-result-${Date.now()}.png`;
+    link.download = `clearmylistyaar-result-${Date.now()}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
   };
@@ -40,7 +40,7 @@ export function initShareModal() {
     const pct = total === 0 ? 0 : Math.round((done / total) * 100);
     const focusMins = Number(state.focusMinutesLogged) || 0;
     const focusText = focusMins === 0 ? '0 hours (No Pomodoro used)' : `${(focusMins / 60).toFixed(1)} hrs (${focusMins} mins)`;
-    const text = `Visual Master Progress: ${done}/${total} tasks completed (${pct}%) • Focus Time: ${focusText}`;
+    const text = `Clear My List Yaar Progress: ${done}/${total} tasks completed (${pct}%) • Focus Time: ${focusText}`;
     navigator.clipboard?.writeText(text);
     const btn = document.getElementById('share-copy-btn');
     btn.textContent = '✓ Copied!';
@@ -208,10 +208,10 @@ export function downloadFullCanvasMapPNG() {
   // 5. Watermark Footer
   ctx.fillStyle = isDark ? 'rgba(255,255,255,0.65)' : 'rgba(11,11,14,0.7)';
   ctx.font = '800 13px Inter, sans-serif';
-  ctx.fillText(`VISUAL MASTER MAP • ${state.nodes.length} NODES • ${new Date().toLocaleDateString()}`, 28, height - 24);
+  ctx.fillText(`CLEAR MY LIST YAAR MAP • ${state.nodes.length} NODES • ${new Date().toLocaleDateString()}`, 28, height - 24);
 
   const link = document.createElement('a');
-  link.download = `visual-master-map-${Date.now()}.png`;
+  link.download = `clearmylistyaar-map-${Date.now()}.png`;
   link.href = offCanvas.toDataURL('image/png');
   link.click();
 }
@@ -264,7 +264,7 @@ function renderStorySnapshot(ctx, canvas) {
 
   ctx.fillStyle = '#0b0b0e';
   ctx.font = '900 12px Inter, sans-serif';
-  ctx.fillText('VISUAL MASTER • DAILY LOG', 68, 81);
+  ctx.fillText('CLEAR MY LIST YAAR • DAILY LOG', 68, 81);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = '900 34px Inter, sans-serif';
@@ -380,5 +380,5 @@ function renderStorySnapshot(ctx, canvas) {
 
   ctx.fillStyle = '#71717a';
   ctx.font = '700 12px Inter, sans-serif';
-  ctx.fillText(`${new Date().toLocaleDateString()} • Built with Visual Master`, 52, 898);
+  ctx.fillText(`${new Date().toLocaleDateString()} • clearmylistyaar.vercel.app`, 52, 898);
 }

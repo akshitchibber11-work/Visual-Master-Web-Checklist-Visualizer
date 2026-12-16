@@ -58,7 +58,7 @@
       </div>
       <h2>Control Everything Hands-Free</h2>
       <p class="wizard-sub">
-        Say <strong>"Everything done"</strong>, <strong>"Maths and bread done"</strong>, <strong>"Everything except sleep done"</strong>, or <strong>"Start timer"</strong> without touching your mouse.
+        Say <strong>"Everything done"</strong>, <strong>"Done wale dikhao"</strong>, <strong>"Timer chalao"</strong>, or <strong>"Share and download"</strong> without touching your mouse.
       </p>
       <div class="privacy-notice-card">
         <div class="privacy-title">&#128274; Session-Only Privacy</div>
@@ -87,7 +87,7 @@
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#4ade80; color:#0b0b0e;">2</span>
-          <div><strong>Natural Voice Commands:</strong> Toggle <b>Mic ON</b> and click <b>Voice Commands &#9652;</b> in the mic bar to see every supported phrase (pairings, exceptions, timer &amp; reorder controls).</div>
+          <div><strong>English + Hinglish Voice Control:</strong> Toggle <b>Mic ON</b> and open <b>Voice Words &amp; Usage &#9652;</b> to see every phrase (<i>"Done wale dikhao"</i>, <i>"Timer chalao"</i>, <i>"Turn off mic"</i>, <i>"Share and download"</i>).</div>
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#ee6e78; color:#fff;">3</span>
@@ -95,7 +95,7 @@
         </div>
         <div class="tut-step-row">
           <span class="tut-num" style="background:#00e5ff; color:#0b0b0e;">4</span>
-          <div><strong>Batch List (Add On / Rewrite):</strong> Open <b>Batch List &#9652;</b> near Pomodoro to append new comma-separated tasks to the end of your chain or overwrite the whole board.</div>
+          <div><strong>Batch List (Add On / Rewrite):</strong> Say <i>"Add on batch list"</i> or <i>"Rewrite batch list"</i> to append or replace tasks in seconds.</div>
         </div>
       </div>
       <div class="wizard-footer">
@@ -186,7 +186,7 @@
     <aside id="left-panel">
       <div class="brand-header">
         <span>VISUAL MASTER</span>
-        <span class="version-tag">v10.0</span>
+        <span class="version-tag">v11.0</span>
       </div>
       <div class="tool-row">
         <button class="tool-btn primary-tool" id="add-node-btn" title="Create New Task">+ Task</button>
@@ -211,32 +211,30 @@
 
     <!-- BOTTOM-LEFT VOICE MIC DOCK + EXPANDABLE VOCABULARY GUIDE DROPDOWN -->
     <div id="voice-widget">
-      <!-- Expandable Voice Vocabulary Reference Drawer -->
       <div id="voice-vocab-drawer" class="voice-vocab-drawer hidden">
         <div class="vocab-header">
-          <span>&#128483;&#65039; VOICE COMMAND GUIDE</span>
+          <span>&#128483;&#65039; VOICE COMMAND GUIDE (EN + HINGLISH)</span>
           <button id="vocab-close-btn" class="vocab-close-btn">&times;</button>
         </div>
         <div class="vocab-scroll-list">
-          <div class="vocab-cat">GLOBAL BOARD</div>
-          <div class="vocab-row"><span class="v-phrase">"Everything done" / "All done"</span><span class="v-use">Checks every task on canvas</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Nothing done" / "Reset all"</span><span class="v-use">Unchecks all tasks</span></div>
+          <div class="vocab-cat">MIC &amp; PROGRESS BAR</div>
+          <div class="vocab-row"><span class="v-phrase">"Turn off mic"</span><span class="v-use">Turns mic off (manual toggle to re-enable)</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Show progress bar"</span><span class="v-use">Expands progress bar</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Done wale dikhao" / "Show all done"</span><span class="v-use">Shows only completed tasks</span></div>
+          <div class="vocab-row"><span class="v-phrase">"To-do dikhao" / "Jo nahi hue wo dikhao"</span><span class="v-use">Shows only remaining tasks</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Progression bar band karo"</span><span class="v-use">Closes progress bar</span></div>
 
-          <div class="vocab-cat">PAIRING &amp; EXCEPTIONS</div>
-          <div class="vocab-row"><span class="v-phrase">"Maths and bread done"</span><span class="v-use">Checks multiple named tasks</span></div>
+          <div class="vocab-cat">TIMER, BATCH &amp; SHARE</div>
+          <div class="vocab-row"><span class="v-phrase">"Timer chalao" / "Start timer"</span><span class="v-use">Starts Pomodoro timer</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Add on batch list"</span><span class="v-use">Opens Batch List in Add-On mode</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Rewrite batch list"</span><span class="v-use">Opens Batch List in Rewrite mode</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Share" / "Share and download"</span><span class="v-use">Opens 9:16 card &amp; downloads PNG</span></div>
+
+          <div class="vocab-cat">TASK COMPLETION &amp; PAIRING</div>
+          <div class="vocab-row"><span class="v-phrase">"Everything done" / "Nothing done"</span><span class="v-use">Checks or unchecks all tasks</span></div>
+          <div class="vocab-row"><span class="v-phrase">"Maths and bread done"</span><span class="v-use">Checks multiple tasks together</span></div>
           <div class="vocab-row"><span class="v-phrase">"1, 3, 5 done" / "1 to 4 done"</span><span class="v-use">Checks lists or ranges</span></div>
-          <div class="vocab-row"><span class="v-phrase">"First 3 done" / "Last 2 done"</span><span class="v-use">Positional batch check</span></div>
           <div class="vocab-row"><span class="v-phrase">"Everything except sleep done"</span><span class="v-use">Checks all except named task</span></div>
-
-          <div class="vocab-cat">CASUAL TRIGGERS</div>
-          <div class="vocab-row"><span class="v-phrase">"Finished / Nailed / Sorted [task]"</span><span class="v-use">Natural completion cue</span></div>
-          <div class="vocab-row"><span class="v-phrase">"[Task] not done / still left / undo"</span><span class="v-use">Reopens completed task</span></div>
-
-          <div class="vocab-cat">CANVAS &amp; TIMER</div>
-          <div class="vocab-row"><span class="v-phrase">"Start timer" / "Pause timer"</span><span class="v-use">Controls Pomodoro clock</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Start animation" / "Stop animation"</span><span class="v-use">Toggles sequence pulse</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Reorder circle / grid / triangle"</span><span class="v-use">Switches node topology</span></div>
-          <div class="vocab-row"><span class="v-phrase">"Focus on [task]"</span><span class="v-use">Zooms camera onto node</span></div>
         </div>
       </div>
 
@@ -254,7 +252,7 @@
       <div id="mic-transcript-pill" class="mic-transcript-pill hidden"></div>
     </div>
 
-    <!-- TOP RIGHT GREEN PROGRESS WIDGET -->
+    <!-- TOP RIGHT GREEN PROGRESS WIDGET WITH FILTER TABS -->
     <div id="progress-widget" class="collapsed">
       <div id="wave-sheen"></div>
       <div class="progress-header" id="progress-toggle" title="Click to inspect tasks & wave progress">
@@ -271,7 +269,11 @@
         </div>
       </div>
       <div class="progress-drawer" id="progress-drawer">
-        <div class="drawer-label">Click a task to focus node:</div>
+        <div class="drawer-filter-row">
+          <button class="drawer-filter-btn active" data-filter="all">All</button>
+          <button class="drawer-filter-btn" data-filter="done">Done</button>
+          <button class="drawer-filter-btn" data-filter="todo">To-Do</button>
+        </div>
         <div id="drawer-task-list"></div>
       </div>
     </div>

@@ -58,7 +58,7 @@ let hasShownTutorial = false;
 const heroOneLiners = [
   'Control <span style="color:#4ade80;">everything</span> with your voice.',
   'Save <span style="color:#4ade80;">time.</span>',
-  'Say <span style="color:#f2cd5a;">"Everything done"</span> and watch the board light up.',
+  'Say <span style="color:#f2cd5a;">"Done wale dikhao"</span> or <span style="color:#00e5ff;">"To-do dikhao"</span> hands-free.',
   'Built for <span style="color:#00e5ff;">ADHD minds</span> that move fast.',
   'A visual superpower for <span style="color:#f09bff;">students &amp; exam prep.</span>',
   'Map <span style="color:#61a6f1;">code, games &amp; sprints</span> in seconds.',
@@ -68,11 +68,11 @@ const heroOneLiners = [
   'Spot <span style="color:#ee6e78;">bottlenecks</span> in live red-and-green pulse.',
   'Zero bloat—<span style="color:#00e5ff;">lightning fast</span> on any device.',
   'Brain-dump <span style="color:#f2cd5a;">20 tasks</span> in a single comma-separated line.',
-  'Start your <span style="color:#4ade80;">Pomodoro timer</span> hands-free by voice.',
+  'Say <span style="color:#4ade80;">"Timer chalao"</span> to launch focus blocks by voice.',
   'Attach <span style="color:#61a6f1;">tutorials &amp; docs</span> right inside your nodes.',
   'Untangle messy plans with <span style="color:#f09bff;">one-click topologies.</span>',
   'Feel the <span style="color:#4ade80;">dopamine rush</span> of every green milestone.',
-  'Export <span style="color:#f2cd5a;">9:16 proof-of-work</span> stories for your friends.',
+  'Say <span style="color:#f2cd5a;">"Share and download"</span> for instant 9:16 stories.',
   'Never lose <span style="color:#00e5ff;">momentum</span> mid-project again.',
   'Clarity for <span style="color:#fdb256;">solo creators</span> &amp; late-night grinders.',
   'Switch between <span style="color:#f09bff;">12 studio themes</span> to match your vibe.',
@@ -163,10 +163,10 @@ document.getElementById('open-tut-btn').onclick = () => tutorialPopup.classList.
 // --- 4. TOP TUTORIAL PILL ---
 const guideSteps = [
   { chip: 'STEP 1/5', chipBg: '#f2cd5a', chipFg: '#0b0b0e', html: 'Click <b>+ Task</b> or <b>+ Add Link</b> to spawn nodes.' },
-  { chip: 'STEP 2/5', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Toggle <b>Mic ON</b> &amp; open <b>Voice Words &amp; Usage &#9652;</b> for all commands.' },
+  { chip: 'STEP 2/5', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Toggle <b>Mic ON</b> &amp; open <b>Voice Words &amp; Usage &#9652;</b> for EN + Hinglish commands.' },
   { chip: 'STEP 3/5', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'Click <b>&#128465;</b> in the left Sequence list to delete &amp; auto-bridge.' },
-  { chip: 'STEP 4/5', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Open <b>Batch List &#9652;</b> near Pomodoro to <b>Add On</b> or <b>Rewrite</b>.' },
-  { chip: 'STEP 5/5', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'Click <b>Share</b> to export your 9:16 Instagram/WhatsApp story card!' }
+  { chip: 'STEP 4/5', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Say <i>"Add on batch list"</i> or <i>"Rewrite batch list"</i> anytime.' },
+  { chip: 'STEP 5/5', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'Say <i>"Share and download"</i> for instant 9:16 Instagram/WhatsApp stories!' }
 ];
 let currentPage = 0;
 
@@ -240,7 +240,7 @@ window.addEventListener('click', () => {
   topologyMenu.classList.add('hidden');
 });
 
-// --- 7. EXPANDABLE GREEN PROGRESS PIE & WAVE EFFECT ---
+// --- 7. EXPANDABLE GREEN PROGRESS PIE, FILTER TABS & WAVE EFFECT ---
 const progressWidget = document.getElementById('progress-widget');
 const progressToggle = document.getElementById('progress-toggle');
 const pieCircle = document.getElementById('pie-circle');
@@ -248,6 +248,7 @@ const progressPct = document.getElementById('progress-pct');
 const progressCount = document.getElementById('progress-count');
 const drawerTaskList = document.getElementById('drawer-task-list');
 const circumference = 113.1;
+let currentDrawerFilter = 'all';
 
 function triggerGreenWave() {
   progressWidget.classList.remove('wave-active');
@@ -255,10 +256,35 @@ function triggerGreenWave() {
   progressWidget.classList.add('wave-active');
 }
 
+function setDrawerFilter(filter) {
+  currentDrawerFilter = filter;
+  document.querySelectorAll('.drawer-filter-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.filter === filter);
+  });
+  updateProgressUI(false);
+}
+
+document.querySelectorAll('.drawer-filter-btn').forEach(btn => {
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    setDrawerFilter(btn.dataset.filter);
+  };
+});
+
+window._openProgressWithFilter = (filter = 'all') => {
+  const wasCollapsed = !progressWidget.classList.contains('expanded');
+  progressWidget.classList.add('expanded');
+  setDrawerFilter(filter);
+  if (wasCollapsed) triggerGreenWave();
+};
+
 progressToggle.onclick = () => {
   const isExpanding = !progressWidget.classList.contains('expanded');
   progressWidget.classList.toggle('expanded');
-  if (isExpanding) triggerGreenWave();
+  if (isExpanding) {
+    setDrawerFilter('all');
+    triggerGreenWave();
+  }
 };
 
 function updateProgressUI(celebrate = false) {
@@ -272,20 +298,34 @@ function updateProgressUI(celebrate = false) {
   progressCount.textContent = `${completed} / ${total} Completed`;
 
   drawerTaskList.innerHTML = '';
-  state.nodes.forEach((node, idx) => {
-    const row = document.createElement('div');
-    row.className = 'drawer-task-item';
-    row.innerHTML = `
-      <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:210px;">
-        <strong>#${idx + 1}</strong> ${node.title}
-      </span>
-      <span style="font-size:0.75rem; font-weight:800; color:${node.done ? '#16a34a' : '#ef4444'};">
-        ${node.done ? 'DONE' : 'TODO'}
-      </span>
-    `;
-    row.onclick = () => focusOnNode(node.id);
-    drawerTaskList.appendChild(row);
+  const indexedNodes = state.nodes.map((node, idx) => ({ node, idx }));
+  const filtered = indexedNodes.filter(({ node }) => {
+    if (currentDrawerFilter === 'done') return node.done;
+    if (currentDrawerFilter === 'todo') return !node.done;
+    return true;
   });
+
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'font-size:0.76rem; color:var(--muted); text-align:center; padding:10px 0; font-weight:700;';
+    empty.textContent = currentDrawerFilter === 'done' ? 'No tasks completed yet.' : 'All tasks completed!';
+    drawerTaskList.appendChild(empty);
+  } else {
+    filtered.forEach(({ node, idx }) => {
+      const row = document.createElement('div');
+      row.className = 'drawer-task-item';
+      row.innerHTML = `
+        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:210px;">
+          <strong>#${idx + 1}</strong> ${node.title}
+        </span>
+        <span style="font-size:0.75rem; font-weight:800; color:${node.done ? '#16a34a' : '#ef4444'};">
+          ${node.done ? 'DONE' : 'TODO'}
+        </span>
+      `;
+      row.onclick = () => focusOnNode(node.id);
+      drawerTaskList.appendChild(row);
+    });
+  }
 
   if (celebrate) {
     triggerGreenWave();

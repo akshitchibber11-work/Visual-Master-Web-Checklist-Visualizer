@@ -196,13 +196,20 @@ function shouldExecuteDeduplicated(actionKey, windowMs = 2000) {
   return true;
 }
 
+function ensureHudVisible() {
+  const hud = document.getElementById('workspace-hud');
+  const btn = document.getElementById('master-hud-toggle');
+  if (hud && hud.classList.contains('hud-hidden') && btn) {
+    btn.click();
+  }
+}
+
 function resolveTargetIndices(rawSegment) {
   const matched = new Set();
   const seg = rawSegment.trim();
   const total = state.nodes.length;
   if (!seg || total === 0) return matched;
 
-  // 1. Positional shorthands: "first 3", "last 2", "last one", "first one"
   const firstMatch = seg.match(/\bfirst\s+(\d+)\b/);
   if (firstMatch) {
     const count = Math.min(total, parseInt(firstMatch[1], 10));
@@ -217,7 +224,6 @@ function resolveTargetIndices(rawSegment) {
     return matched;
   }
 
-  // 2. Numeric ranges: "1 to 5", "2 through 4", "1 - 3"
   const rangeRegex = /\b(\d+)\s*(?:to|through|-)\s*(\d+)\b/g;
   let rangeMatch;
   let foundNumeric = false;
@@ -232,7 +238,6 @@ function resolveTargetIndices(rawSegment) {
     }
   }
 
-  // 3. Individual numbers: "1", "3", "5"
   const numRegex = /\b(\d+)\b/g;
   let numMatch;
   while ((numMatch = numRegex.exec(seg)) !== null) {
@@ -243,7 +248,6 @@ function resolveTargetIndices(rawSegment) {
 
   if (foundNumeric) return matched;
 
-  // 4. Task name matching with anti-collision guard
   const phrase = cleanText(
     seg.replace(/\b(task|tasks|node|nodes|number|mark|set|as|the|my|both|is|are|just|please)\b/g, ' ')
   );
@@ -274,14 +278,55 @@ function resolveTargetIndices(rawSegment) {
 }
 
 function handleCanvasControlCommands(normalized) {
-  // Timer commands: "start timer", "pause timer", "stop timer", "reset timer"
-  if (/\b(start|resume)\s+(the\s+)?(timer|pomodoro|focus)\b/.test(normalized)) {
+  // 1. TURN OFF MIC (Requires manual toggle back ON)
+  if (/\b(turn off mic|mic off|stop listening|mic band karo|disable mic|close mic)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:mic-off', 1500)) return true;
+    stopVoiceMic();
+    return true;
+  }
+
+  // 2. PROGRESS BAR & FILTERED VIEWS (ENGLISH + HINGLISH)
+  const progressWidget = document.getElementById('progress-widget');
+  // Close / Hide progress bar
+  if (/\b(progression bar band karo|progress bar band karo|turn off (the )?progress(ion)? bar|hide progress(ion)?( bar)?|close progress(ion)?( bar)?)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:progress-close')) return true;
+    progressWidget?.classList.remove('expanded');
+    return true;
+  }
+
+  // Filter: DONE tasks ("show all which are done", "done wale dikhao", "i need to see the done")
+  if (/\b(done wale dikhao|show (all )?(which are |that are )?done|need to see (the )?done|show completed)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:progress-done')) return true;
+    ensureHudVisible();
+    window._openProgressWithFilter?.('done');
+    return true;
+  }
+
+  // Filter: TO-DO / PENDING tasks ("to do dikhao", "todo dikhao", "jo nahi hue wo dikhao", "jo nahi hua wo dikhao")
+  if (/\b(to\s*do dikhao|todo dikhao|jo nahi hue|jo nahi hua|remaining dikhao|pending dikhao|show (all )?(to\s*do|todo|pending|remaining|not done))\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:progress-todo')) return true;
+    ensureHudVisible();
+    window._openProgressWithFilter?.('todo');
+    return true;
+  }
+
+  // Open general progress bar ("show progress bar", "show progression bar", "open progress")
+  if (/\b(show (the )?progress(ion)?( bar)?|open (the )?progress(ion)?( bar)?|progress dikhao)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:progress-open')) return true;
+    ensureHudVisible();
+    window._openProgressWithFilter?.('all');
+    return true;
+  }
+
+  // 3. POMODORO TIMER ("timer chalao", "start timer", "pause timer", "reset timer")
+  if (/\b(timer chalao|start (the )?(timer|pomodoro|focus)|resume (the )?(timer|pomodoro|focus))\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:timer-start')) return true;
+    ensureHudVisible();
     const startBtn = document.getElementById('pomo-start-btn');
     if (startBtn && startBtn.textContent === 'Start') startBtn.click();
     return true;
   }
-  if (/\b(pause|stop)\s+(the\s+)?(timer|pomodoro|focus)\b/.test(normalized)) {
+  if (/\b(timer roko|timer band karo|pause (the )?(timer|pomodoro|focus)|stop (the )?(timer|pomodoro|focus))\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:timer-pause')) return true;
     const startBtn = document.getElementById('pomo-start-btn');
     if (startBtn && startBtn.textContent === 'Pause') startBtn.click();
@@ -293,7 +338,44 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // Animation walkthrough commands: "start animation", "stop animation"
+  // 4. BATCH LIST ("add on batch list", "rewrite batch list")
+  if (/\b(add\s*on batch list|open add\s*on|batch list add\s*on)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:batch-addon')) return true;
+    ensureHudVisible();
+    const batchWidget = document.getElementById('batch-widget');
+    batchWidget?.classList.remove('collapsed');
+    document.querySelector('.batch-tab[data-mode="addon"]')?.click();
+    document.getElementById('batch-textarea')?.focus();
+    return true;
+  }
+  if (/\b(rewrite batch list|open rewrite|batch list rewrite)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:batch-rewrite')) return true;
+    ensureHudVisible();
+    const batchWidget = document.getElementById('batch-widget');
+    batchWidget?.classList.remove('collapsed');
+    document.querySelector('.batch-tab[data-mode="rewrite"]')?.click();
+    document.getElementById('batch-textarea')?.focus();
+    return true;
+  }
+
+  // 5. SHARE & SHARE + DOWNLOAD ("share", "share and download")
+  if (/\bshare\s+and\s+download\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:share-download', 2500)) return true;
+    ensureHudVisible();
+    document.getElementById('open-share-btn')?.click();
+    setTimeout(() => {
+      document.getElementById('share-download-btn')?.click();
+    }, 250);
+    return true;
+  }
+  if (/^(please\s+|open\s+)?share(\s+modal|\s+card|\s+progress)?$/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:share-open', 2000)) return true;
+    ensureHudVisible();
+    document.getElementById('open-share-btn')?.click();
+    return true;
+  }
+
+  // 6. ANIMATION WALKTHROUGH ("start animation", "stop animation")
   if (/\b(start|play)\s+(the\s+)?animation\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:anim-play')) return true;
     playSequence();
@@ -305,7 +387,7 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // Topology Reorder commands: "reorder circle", "reorder grid", "reorder triangle", "reorder rectangle"
+  // 7. TOPOLOGY REORDER ("reorder circle", "reorder grid", "reorder triangle", "reorder rectangle")
   const topoMatch = normalized.match(/\breorder\s+(?:in\s+|to\s+|as\s+)?(grid|circle|circular|rectangle|triangle|pyramid)\b/);
   if (topoMatch) {
     const rawTopo = topoMatch[1];
@@ -316,7 +398,7 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // Focus / Zoom command: "focus on mathematics", "zoom in on task 3"
+  // 8. FOCUS / ZOOM ("focus on mathematics", "zoom in on task 3")
   const focusMatch = normalized.match(/\b(?:focus|zoom(?:\s+in)?)\s+(?:on\s+)?(.+)$/);
   if (focusMatch) {
     const targets = resolveTargetIndices(focusMatch[1]);
@@ -336,10 +418,10 @@ function handleCanvasControlCommands(normalized) {
 function processVoiceCommand(rawTranscript) {
   const normalized = normalizeSpokenNumbers(rawTranscript);
 
-  // 1. Check Next-Level Canvas Control Commands first (Timer, Animation, Reorder, Focus)
+  // 1. Check UI, Mic, Progress, Timer, Batch List, Share, Animation & Focus Commands
   if (handleCanvasControlCommands(normalized)) return;
 
-  // 2. Global Reset / Undo All shortcuts ("nothing done", "reset all", "clear all checks", "start over")
+  // 2. Global Reset / Undo All shortcuts
   if (/\b(nothing done|reset all|clear all checks|undo everything|all incomplete|start over)\b/.test(normalized)) {
     if (state.nodes.length === 0 || !shouldExecuteDeduplicated('global:undo')) return;
     state.nodes.forEach(n => { n.done = false; });
@@ -348,7 +430,7 @@ function processVoiceCommand(rawTranscript) {
     return;
   }
 
-  // 3. Global Complete All shortcuts ("everything done", "all done", "we're done", "clear everything", "completed all")
+  // 3. Global Complete All shortcuts
   if (/^(all right|alright|okay|ok|hey)?\s*(everything done|all done|all tasks done|whole list finished|clear everything|completed all|we are done|we're done)$/.test(normalized)) {
     if (state.nodes.length === 0 || !shouldExecuteDeduplicated('global:done')) return;
     let newlyCompleted = false;
@@ -372,7 +454,6 @@ function processVoiceCommand(rawTranscript) {
   const targetState = !isUndo;
   const matchedIndices = new Set();
 
-  // Strip trigger words and conversational filler
   let payload = normalized
     .replace(/\b(all right|alright|okay|ok|hey|just|please|mark|set|make|is|are|as|my|the|both)\b/g, ' ')
     .replace(undoPattern, ' ')
@@ -399,7 +480,7 @@ function processVoiceCommand(rawTranscript) {
   } else if (/^(everything|all|all tasks|all nodes|every task|every node|whole list)$/.test(payload)) {
     state.nodes.forEach((_, idx) => matchedIndices.add(idx));
   } else {
-    // 6. Standard Multi-Target Pairing ("maths and bread done", "1, 3, 5 not done", "first 3 done")
+    // 6. Multi-Target Pairing
     const segments = payload.split(/(?:,|\band\b|&|\bplus\b)/i);
     segments.forEach(seg => {
       resolveTargetIndices(seg).forEach(i => matchedIndices.add(i));

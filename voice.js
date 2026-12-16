@@ -5,6 +5,9 @@ import {
   focusOnNode,
   focusOnGroup,
   zoomOutRestore,
+  expandWorkspace,
+  contractWorkspace,
+  kickEverythingOutOfGroups,
   reorderNodesLayout,
   deleteNodeAndBridge,
   connectNodeIds,
@@ -190,7 +193,6 @@ function showTranscriptFeedback(msg, el) {
   }, 3200);
 }
 
-// Stage 1: Sanitize conversational filler & normalize spoken numbers safely
 function normalizeSpokenNumbers(text) {
   let out = text.toLowerCase()
     .replace(/\b(please|kindly|can you|could you|just|hey|uh|um|like)\b/g, ' ')
@@ -213,7 +215,7 @@ function cleanText(str) {
   return str.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function shouldExecuteDeduplicated(actionKey, windowMs = 1700) {
+function shouldExecuteDeduplicated(actionKey, windowMs = 1500) {
   const now = Date.now();
   if (actionKey === lastExecutedKey && now - lastExecutedAt < windowMs) return false;
   lastExecutedKey = actionKey;
@@ -385,7 +387,6 @@ function resolveTargetIndices(rawSegment) {
   return matched;
 }
 
-// Stage 2: Extract structured task items + optional group slot from spoken "create ..." phrase
 function parseStagedTaskPayload(rawAfterCreate) {
   let text = rawAfterCreate
     .replace(/^(?:a\s+|an\s+|the\s+|new\s+)?(?:task|tasks|node|nodes|item|items)?\s*/i, '')
@@ -414,20 +415,38 @@ function handleCanvasControlCommands(normalized) {
   const isQuickCreateOpen = vcreateModal && !vcreateModal.classList.contains('hidden');
 
   // 0. APPROVE / DENY FOR "SPEAK TO CREATE" STAGING FLOWCHART
-  if (/^(approve|approved|confirm|accept|create it|build it|haan|yes)$/.test(normalized)) {
-    if (!shouldExecuteDeduplicated('cmd:sc-approve', 1400)) return true;
+  if (/\b(approve|approved|confirm|accept|create it|build it|haan|yes)\b/.test(normalized) && !/\bcreate\s+task/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:sc-approve', 1300)) return true;
     window._approveSpeakCreate?.();
     return true;
   }
 
-  if (/^(deny|denied|cancel|reject|clear|discard|nahi|no)$/.test(normalized)) {
-    if (!shouldExecuteDeduplicated('cmd:sc-deny', 1400)) return true;
+  if (/\b(deny|denied|cancel|reject|discard|nahi)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:sc-deny', 1300)) return true;
     window._denySpeakCreate?.();
     return true;
   }
 
-  // 1. CREATE TASK / SPEAK TO CREATE FLOWCHART STAGING
-  // Trigger A: Bare "create task" / "create a task" -> opens center quick-create pop-up + expands Speak to Create
+  // 1. EXPAND / CONTRACT / KICK EVERYTHING OUT
+  if (/\b(expand|spread out|expand workspace|expand all|expand groups)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:expand', 1400)) return true;
+    expandWorkspace();
+    return true;
+  }
+
+  if (/\b(contract|compact|bring together|pull together|contract workspace|contract all)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:contract', 1400)) return true;
+    contractWorkspace();
+    return true;
+  }
+
+  if (/\b(kick everything out|kick all out|ungroup all|remove all groups|dissolve all groups)\b/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:kick-all', 1500)) return true;
+    kickEverythingOutOfGroups();
+    return true;
+  }
+
+  // 2. CREATE TASK / SPEAK TO CREATE FLOWCHART STAGING
   if (/^(?:create|make|banao)\s+(?:a\s+|an\s+|the\s+|new\s+)?(?:task|tasks|node)?$/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:open-vcreate', 1500)) return true;
     window._setHudVisible?.(true);
@@ -436,7 +455,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // Trigger B: "Create task banana [inside group 1]" / "Create banana and workout"
   const createWithPayloadMatch = normalized.match(/^(?:create|make)\s+(.+)$/);
   if (createWithPayloadMatch && !/^group\b/.test(createWithPayloadMatch[1])) {
     const { items, targetGroupId } = parseStagedTaskPayload(createWithPayloadMatch[1]);
@@ -448,7 +466,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // Trigger C: If the center Quick-Create pop-up is open and user just speaks the task names ("banana and milk")
   if (isQuickCreateOpen) {
     const { items, targetGroupId } = parseStagedTaskPayload(normalized);
     if (items.length > 0 && shouldExecuteDeduplicated(`cmd:modal-stage:${items.join(',')}`, 1500)) {
@@ -458,14 +475,14 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 2. TURN OFF MIC
+  // 3. TURN OFF MIC
   if (/\b(turn off mic|mic off|stop listening|mic band karo|disable mic|close mic)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:mic-off', 1500)) return true;
     stopVoiceMic();
     return true;
   }
 
-  // 3. SHOW / HIDE ALL CONTROLS
+  // 4. SHOW / HIDE ALL CONTROLS
   if (/\b(hide (all )?controls|controls chupao|controls band karo)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:hud-hide', 1400)) return true;
     window._setHudVisible?.(false);
@@ -477,7 +494,7 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 4. RENAME GROUP OR RENAME TASK
+  // 5. RENAME GROUP OR RENAME TASK
   const renameGroupDirectMatch = normalized.match(/\brename\s+(?:the\s+)?group\s+(\d+)\s+(?:to|as)\s+(.+)$/);
   if (renameGroupDirectMatch) {
     const gId = parseInt(renameGroupDirectMatch[1], 10);
@@ -516,7 +533,7 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 5. GROUP COMMANDS
+  // 6. GROUP COMMANDS
   if (/\b(don'?t show groups|do not show groups|hide groups|groups chupao|hide group outlines)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:groups-hide', 1400)) return true;
     state.showGroupVisuals = false;
@@ -530,7 +547,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // Connect / Link ANY two groups ("connect group 1 to group 2", "link group 1 with group 2")
   const linkGroupsMatch = normalized.match(/\b(?:link|connect)\s+(?:the\s+)?group\s+(.+?)\s+(?:with|and|to)\s+(?:the\s+)?group\s+(.+)$/);
   if (linkGroupsMatch) {
     const grpA = findGroupByToken(linkGroupsMatch[1]);
@@ -543,7 +559,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // Zoom in on group
   const zoomGroupMatch = normalized.match(/\b(?:focus|zoom(?:\s+in)?)\s+(?:on\s+)?(?:the\s+)?group\s+(.+)$/);
   if (zoomGroupMatch) {
     const grp = findGroupByToken(zoomGroupMatch[1]);
@@ -554,7 +569,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // Delete group with task vs Delete group only
   const delGroupWithTasksMatch = normalized.match(/\b(?:delete|remove)\s+(?:the\s+)?group(?:\s+(\d+))?\s+(?:with|and)\s+(?:the\s+)?tasks?\b/);
   if (delGroupWithTasksMatch) {
     const gId = delGroupWithTasksMatch[1]
@@ -577,7 +591,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // Distribute task across all groups
   if (/\b(?:add|put|assign|move)\s+(?:all\s+)?tasks?\s+(?:in|into|to)\s+all(?:\s+groups)?\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:assign-all-grps', 1600)) return true;
     state.showGroupVisuals = true;
@@ -585,7 +598,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // Assign existing task to group ("add task 1, 2, 3, 4 to group 1")
   const assignGroupByNumMatch = normalized.match(/\b(?:add|move|put|assign)\s+(?:the\s+)?(.+?)\s+(?:to|into|in|inside)\s+(?:the\s+)?group(?:\s+(\d+))?\b/);
   if (assignGroupByNumMatch) {
     const targets = resolveOrderedTargetIndices(assignGroupByNumMatch[1]);
@@ -599,7 +611,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // Create group ("add group", "add a group", "create group 2")
   const addGroupMatch = normalized.match(/\b(?:add|create|new|make)\s+(?:a\s+|an\s+|the\s+)?group(?:\s+(\d+))?\b/);
   if (addGroupMatch) {
     const reqNum = addGroupMatch[1] ? parseInt(addGroupMatch[1], 10) : null;
@@ -610,7 +621,7 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 6. SWITCH PALETTE / COLOR
+  // 7. SWITCH PALETTE / COLOR
   const colorNumMatch = normalized.match(/\b(?:switch\s+to\s+|change\s+to\s+|set\s+|select\s+)?(?:the\s+)?(?:color|colour|palette|theme)\s+(\d+)\b/);
   if (colorNumMatch) {
     const idx = parseInt(colorNumMatch[1], 10) - 1;
@@ -630,7 +641,7 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 7. SHOW / CLOSE SPEAK TO CREATE DRAWER
+  // 8. SHOW / CLOSE SPEAK TO CREATE DRAWER
   if (/\b(close speak to create|hide speak to create|remove speak to create)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:sc-close', 1400)) return true;
     document.getElementById('speak-create-widget')?.classList.add('collapsed');
@@ -643,7 +654,7 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 8. DELETE TASK BY VOICE
+  // 9. DELETE TASK BY VOICE
   const deleteMatch = normalized.match(/\b(?:delete|remove)\s+(?:the\s+)?(.+)$/);
   if (deleteMatch) {
     const targets = resolveOrderedTargetIndices(deleteMatch[1]);
@@ -656,7 +667,7 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 9. DISCONNECT / CONNECT NODES
+  // 10. DISCONNECT / CONNECT NODES
   if (/\b(disconnect all|unlink all|clear all connections|remove all lines)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:disconnect-all', 1600)) return true;
     disconnectAllConnections();
@@ -695,7 +706,7 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 10. ZOOM IN & ZOOM OUT
+  // 11. ZOOM IN & ZOOM OUT
   if (/\b(zoom out|zoom back|reset zoom|normal zoom)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:zoom-out', 1400)) return true;
     zoomOutRestore();
@@ -715,7 +726,7 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // 11. PROGRESS BAR & FILTERS
+  // 12. PROGRESS BAR & FILTERS
   const progressWidget = document.getElementById('progress-widget');
   if (/\b(progression bar band karo|progress bar band karo|turn off (the )?progress(ion)? bar|hide progress(ion)?( bar)?|close progress(ion)?( bar)?)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:progress-close')) return true;
@@ -741,7 +752,7 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 12. POMODORO TIMER (SUPPORTS CONTEXTUAL MINUTES LIKE "START TIMER FOR 25 MINUTES")
+  // 13. POMODORO TIMER
   const timerMinsMatch = normalized.match(/\b(?:timer chalao|start (?:the )?(?:timer|pomodoro|focus))\s+(?:for\s+)?(\d+)\s*(?:min|mins|minute|minutes)?\b/);
   if (timerMinsMatch) {
     const mins = parseInt(timerMinsMatch[1], 10);
@@ -772,7 +783,7 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 13. SHARE & CLOSE SHARE
+  // 14. SHARE & CLOSE SHARE
   if (/\b(close share|close the share|share band karo|hide share)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:share-close', 1400)) return true;
     document.getElementById('share-modal')?.classList.add('hidden');
@@ -794,7 +805,7 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  // 14. ANIMATION & REORDER
+  // 15. ANIMATION & REORDER
   if (/\b(start|play)\s+(the\s+)?animation\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:anim-play')) return true;
     playSequence();
@@ -888,7 +899,7 @@ function processVoiceCommand(rawTranscript) {
   if (matchedIndices.size === 0) return;
 
   const actionKey = `${targetState}:${Array.from(matchedIndices).sort().join(',')}`;
-  if (!shouldExecuteDeduplicated(actionKey, 1700)) return;
+  if (!shouldExecuteDeduplicated(actionKey, 1500)) return;
 
   let newlyCompleted = false;
   matchedIndices.forEach(idx => {

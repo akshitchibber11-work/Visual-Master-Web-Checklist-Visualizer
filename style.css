@@ -432,3 +432,28 @@ input[type="color"] { border: none; width: 22px; height: 22px; background: none;
 .node-link-input { width: 100%; border: 1.5px solid var(--border); border-radius: 6px; padding: 5px 7px; font-size: 0.75rem; font-weight: 600; background: var(--bg); color: var(--fg); outline: none; user-select: text; }
 .node-link-hint { font-size: 0.65rem; color: var(--muted); font-weight: 700; }
 #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
+.group-drag-handle {
+  position: absolute;
+  height: 24px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 2px solid #0b0b0e;
+  box-shadow: 2px 2px 0px #0b0b0e;
+  color: #0b0b0e;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: grab;
+  z-index: 45;
+  user-select: none;
+  transition: transform 0.12s ease;
+}
+.group-drag-handle:hover {
+  transform: scale(1.06);
+}
+.group-drag-handle:active {
+  cursor: grabbing;
+}

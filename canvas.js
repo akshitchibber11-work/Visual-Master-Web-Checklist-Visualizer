@@ -9,6 +9,8 @@ let isPanning = false;
 let startPanX = 0;
 let startPanY = 0;
 let draggedListId = null;
+let draggingGroupId = null;
+let groupDragLastMouse = { x: 0, y: 0 };
 let onStateChangeCallback = () => {};
 
 const GROUP_COLORS = ['#f2cd5a', '#61a6f1', '#f09bff', '#ee6e78', '#fdb256', '#4ade80', '#00e5ff'];
@@ -27,7 +29,7 @@ export function initCanvas(onStateChange) {
     e.preventDefault();
     world.classList.add('no-transition');
     const delta = e.deltaY < 0 ? 1 : -1;
-    const newScale = Math.min(Math.max(0.3, state.view.scale + delta * 0.08), 2.5);
+    const newScale = Math.min(Math.max(0.25, state.view.scale + delta * 0.08), 2.5);
 
     const rect = viewport.getBoundingClientRect();
     const mouseX = e.clientX - rect.left;
@@ -40,6 +42,7 @@ export function initCanvas(onStateChange) {
   }, { passive: false });
 
   viewport.addEventListener('mousedown', (e) => {
+    if (draggingGroupId) return;
     if (state.view.handMode || e.target === viewport || e.target === world) {
       world.classList.add('no-transition');
       isPanning = true;
@@ -49,6 +52,26 @@ export function initCanvas(onStateChange) {
   });
 
   window.addEventListener('mousemove', (e) => {
+    if (draggingGroupId !== null) {
+      const dx = (e.clientX - groupDragLastMouse.x) / state.view.scale;
+      const dy = (e.clientY - groupDragLastMouse.y) / state.view.scale;
+      groupDragLastMouse = { x: e.clientX, y: e.clientY };
+
+      state.nodes.forEach(node => {
+        if (node.groupId === draggingGroupId) {
+          node.x += dx;
+          node.y += dy;
+          const el = document.querySelector(`.task-node[data-id="${node.id}"]`);
+          if (el) {
+            el.style.left = `${node.x}px`;
+            el.style.top = `${node.y}px`;
+          }
+        }
+      });
+      renderConnections();
+      return;
+    }
+
     if (!isPanning) return;
     state.view.panX = e.clientX - startPanX;
     state.view.panY = e.clientY - startPanY;
@@ -57,6 +80,10 @@ export function initCanvas(onStateChange) {
 
   window.addEventListener('mouseup', () => {
     isPanning = false;
+    if (draggingGroupId !== null) {
+      draggingGroupId = null;
+      document.querySelectorAll('.task-node.dragging').forEach(el => el.classList.remove('dragging'));
+    }
   });
 }
 
@@ -66,6 +93,120 @@ export function applyTransform(smooth = false) {
   world.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
   viewport.style.backgroundPosition = `${panX}px ${panY}px`;
   viewport.style.backgroundSize = `${24 * scale}px ${24 * scale}px, ${96 * scale}px ${96 * scale}px, ${96 * scale}px ${96 * scale}px`;
+}
+
+// --- EXPAND & CONTRACT SPATIAL ENGINE ---
+export function expandWorkspace() {
+  if (state.nodes.length === 0) return;
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  state.nodes.forEach(n => {
+    if (n.x < minX) minX = n.x;
+    if (n.y < minY) minY = n.y;
+    if (n.x > maxX) maxX = n.x;
+    if (n.y > maxY) maxY = n.y;
+  });
+
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+
+  // Spread every node outward from the workspace centroid by ~1.55x + block padding
+  state.nodes.forEach(node => {
+    const vx = node.x - cx;
+    const vy = node.y - cy;
+    const dist = Math.hypot(vx, vy) || 1;
+    const pushX = (vx / dist) * 140;
+    const pushY = (vy / dist) * 110;
+    node.x = Math.round(cx + vx * 1.45 + pushX);
+    node.y = Math.round(cy + vy * 1.45 + pushY);
+  });
+
+  // Simultaneously zoom out camera so the expanded layout stays framed in view
+  const newScale = Math.max(0.45, Math.min(0.82, state.view.scale * 0.78));
+  state.view.scale = newScale;
+  state.view.panX = window.innerWidth / 2 - (cx + 95) * newScale;
+  state.view.panY = window.innerHeight / 2 - (cy + 40) * newScale;
+
+  applyTransform(true);
+  renderCanvas();
+  setTimeout(renderConnections, 420);
+}
+
+export function contractWorkspace() {
+  if (state.nodes.length === 0) return;
+
+  // Pack groups and unassigned tasks tightly together near the center of the screen
+  const startX = 320;
+  let cursorX = startX;
+  let cursorY = 140;
+  let rowMaxH = 0;
+  const maxRowWidth = Math.max(760, window.innerWidth - 560);
+
+  // 1. Pack each Group tightly as a compact cluster
+  state.groups.forEach(grp => {
+    const grpNodes = state.nodes.filter(n => n.groupId === grp.id);
+    if (grpNodes.length === 0) return;
+
+    const cols = Math.min(3, Math.ceil(Math.sqrt(grpNodes.length)));
+    const cellW = 215;
+    const cellH = 105;
+    const boxW = cols * cellW + 55;
+    const rows = Math.ceil(grpNodes.length / cols);
+    const boxH = rows * cellH + 55;
+
+    if (cursorX + boxW > startX + maxRowWidth && cursorX > startX) {
+      cursorX = startX;
+      cursorY += rowMaxH + 28;
+      rowMaxH = 0;
+    }
+
+    grpNodes.forEach((node, idx) => {
+      const r = Math.floor(idx / cols);
+      const c = idx % cols;
+      node.x = cursorX + c * cellW;
+      node.y = cursorY + r * cellH;
+    });
+
+    cursorX += boxW + 24;
+    if (boxH > rowMaxH) rowMaxH = boxH;
+  });
+
+  // 2. Pack unassigned tasks right beside/below the groups
+  const looseNodes = state.nodes.filter(n => !n.groupId);
+  if (looseNodes.length > 0) {
+    if (cursorX > startX + maxRowWidth * 0.65) {
+      cursorX = startX;
+      cursorY += rowMaxH + 28;
+    }
+    const cols = Math.min(4, Math.ceil(Math.sqrt(looseNodes.length)));
+    looseNodes.forEach((node, idx) => {
+      const r = Math.floor(idx / cols);
+      const c = idx % cols;
+      node.x = cursorX + c * 215;
+      node.y = cursorY + r * 105;
+    });
+  }
+
+  // Smoothly frame the contracted cluster
+  state.view.scale = 0.95;
+  state.view.panX = 0;
+  state.view.panY = 0;
+  applyTransform(true);
+  renderCanvas();
+  setTimeout(renderConnections, 420);
+}
+
+export function kickEverythingOutOfGroups() {
+  state.groups = [];
+  state.groupLinks = [];
+  state.nextGroupId = 1;
+  state.selectedGroupId = null;
+  state.nodes.forEach(n => {
+    n.groupId = null;
+  });
+  window._refreshGroupDropdown?.();
+  renderCanvas();
+  onStateChangeCallback(false);
 }
 
 // --- GROUP MANAGEMENT API ---
@@ -82,7 +223,6 @@ export function createNewGroup(requestedNum = null) {
   state.groups.sort((a, b) => a.id - b.id);
   state.selectedGroupId = id;
 
-  // Ensure Group Manager box opens so user sees the newly created group immediately
   document.getElementById('group-manager-box')?.classList.remove('hidden');
   window._refreshGroupDropdown?.();
   renderCanvas();
@@ -103,7 +243,6 @@ export function renameGroup(groupId, newName = null) {
     return true;
   }
 
-  // Interactive inline rename inside the sidebar sequence header
   renderSidebarList();
   const labelEl = document.querySelector(`.seq-group-name[data-grp-id="${grp.id}"]`);
   if (labelEl) {
@@ -129,7 +268,6 @@ export function renameTaskNode(nodeIndex, newTitle = null) {
     return true;
   }
 
-  // Focus & select the node's title directly on canvas so user can type immediately
   focusOnNode(node.id);
   setTimeout(() => {
     const titleEl = document.querySelector(`.task-node[data-id="${node.id}"] .node-title`);
@@ -359,7 +497,7 @@ export function zoomOutRestore() {
     state.view.panY = state.savedViewBeforeZoom.panY;
     state.savedViewBeforeZoom = null;
   } else {
-    state.view.scale = Math.max(0.65, state.view.scale - 0.35);
+    state.view.scale = Math.max(0.55, state.view.scale - 0.3);
     state.view.panX = 0;
     state.view.panY = 0;
   }
@@ -796,6 +934,9 @@ export function renderConnections() {
   svgLayer.innerHTML = '';
   const defaultLineColor = getContrastIsDark(state.bgColor) ? '#00e5ff' : '#0b0b0e';
 
+  // Remove existing interactive group drag pills before re-rendering
+  document.querySelectorAll('.group-drag-handle').forEach(el => el.remove());
+
   if (state.showGroupVisuals) {
     state.groups.forEach(grp => {
       const b = getGroupBounds(grp.id);
@@ -814,27 +955,28 @@ export function renderConnections() {
       rect.setAttribute('stroke-dasharray', '10 7');
       svgLayer.appendChild(rect);
 
-      const labelWidth = Math.max(78, grp.name.length * 8 + 24);
-      const labelBg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      labelBg.setAttribute('x', b.x + 14 + 5000);
-      labelBg.setAttribute('y', b.y - 12 + 5000);
-      labelBg.setAttribute('width', String(labelWidth));
-      labelBg.setAttribute('height', '22');
-      labelBg.setAttribute('rx', '11');
-      labelBg.setAttribute('fill', '#f2cd5a');
-      labelBg.setAttribute('stroke', '#0b0b0e');
-      labelBg.setAttribute('stroke-width', '1.8');
-      svgLayer.appendChild(labelBg);
+      // Interactive HTML Group Header Pill so grabbing "GROUP 11" drags the entire group & all tasks inside it
+      const handleEl = document.createElement('div');
+      handleEl.className = 'group-drag-handle';
+      handleEl.style.left = `${b.x + 14}px`;
+      handleEl.style.top = `${b.y - 13}px`;
+      handleEl.style.backgroundColor = grp.color || '#f2cd5a';
+      handleEl.title = `Drag ${grp.name} to relocate all tasks inside it`;
+      handleEl.innerHTML = `<span>&#9776; ${grp.name.toUpperCase()}</span>`;
 
-      const labelTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      labelTxt.setAttribute('x', b.x + 14 + labelWidth / 2 + 5000);
-      labelTxt.setAttribute('y', b.y + 3 + 5000);
-      labelTxt.setAttribute('text-anchor', 'middle');
-      labelTxt.setAttribute('fill', '#0b0b0e');
-      labelTxt.setAttribute('font-size', '11');
-      labelTxt.setAttribute('font-weight', '900');
-      labelTxt.textContent = grp.name.toUpperCase();
-      svgLayer.appendChild(labelTxt);
+      handleEl.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        world.classList.add('no-transition');
+        draggingGroupId = grp.id;
+        groupDragLastMouse = { x: e.clientX, y: e.clientY };
+        state.nodes.forEach(n => {
+          if (n.groupId === grp.id) {
+            document.querySelector(`.task-node[data-id="${n.id}"]`)?.classList.add('dragging');
+          }
+        });
+      });
+
+      world.appendChild(handleEl);
     });
 
     state.groupLinks.forEach(link => {

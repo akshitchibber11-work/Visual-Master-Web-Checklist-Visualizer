@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visual Master — Node & Task Studio</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- SVG Noise Texture Filter -->
+  <svg style="display:none;">
+    <filter id="grain-filter">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" />
+      <feColorMatrix type="saturate" values="0" />
+    </filter>
+  </svg>
+  <div class="texture-overlay"></div>
+
+  <!-- Welcome Flipbook Modal -->
+  <div id="welcome-overlay">
+    <div class="flip-card">
+      <div class="badge-pill">VISUAL MASTER</div>
+      <h1>Visual Workspace & Checklist</h1>
+      <p class="flip-subtitle">Lightweight, zero-bloat node mapping for rapid execution.</p>
+      <div class="flip-page" id="welcome-page-text"></div>
+      <div class="flip-controls">
+        <button class="btn" id="welcome-prev">&larr; Prev</button>
+        <span id="welcome-step-indicator">1 / 4</span>
+        <button class="btn" id="welcome-next">Next &rarr;</button>
+      </div>
+      <button class="btn btn-primary" id="start-btn">Enter Canvas</button>
+    </div>
+  </div>
+
+  <!-- Top Center Flipbook Guide + Playback & Reorder Controls -->
+  <header id="top-bar">
+    <div class="guide-pill">
+      <button id="guide-prev" title="Previous Tip">&lsaquo;</button>
+      <span id="guide-text">1/4 • Click '+ Task' to spawn nodes.</span>
+      <button id="guide-next" title="Next Tip">&rsaquo;</button>
+    </div>
+
+    <div class="action-pill">
+      <button class="pill-btn" id="anim-toggle-btn" title="Walk through tasks in sequence">
+        <span id="anim-icon">&#9654;</span> <span id="anim-label">Animate</span>
+      </button>
+      <button class="pill-btn" id="reorder-btn" title="Auto-arrange jumbled nodes cleanly">
+        &#8644; Reorder
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Panel -->
+  <aside id="left-panel">
+    <div class="brand-header">
+      <span>VISUAL MASTER</span>
+      <span class="version-tag">v2.0</span>
+    </div>
+
+    <div class="tool-row">
+      <button class="tool-btn primary-tool" id="add-node-btn" title="Create New Task">+ Task</button>
+      <button class="tool-btn" id="hand-tool-btn" title="Hold & Drag Canvas">&#9995; Hand</button>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Surface Palette</div>
+      <div class="palette-grid" id="palette-grid"></div>
+      <div class="color-wheel-row">
+        <span>Custom Canvas</span>
+        <input type="color" id="bg-color-wheel" value="#f4f3ef" title="Custom Background Color" />
+      </div>
+    </div>
+
+    <div class="panel-section list-section">
+      <div class="section-label">Sequence (Drag # onto # to link)</div>
+      <div id="node-list"></div>
+    </div>
+  </aside>
+
+  <!-- Top Right Expandable Green Progress Widget -->
+  <div id="progress-widget" class="collapsed">
+    <div id="wave-sheen"></div>
+    <div class="progress-header" id="progress-toggle" title="Click to inspect tasks & wave progress">
+      <svg class="pie-svg" viewBox="0 0 44 44">
+        <circle class="pie-bg" cx="22" cy="22" r="18"></circle>
+        <circle class="pie-fill" id="pie-circle" cx="22" cy="22" r="18" stroke-dasharray="113.1" stroke-dashoffset="113.1"></circle>
+      </svg>
+      <div class="progress-meta">
+        <div class="progress-pct-row">
+          <span id="progress-pct">0%</span>
+          <span class="chevron" id="progress-chevron">&#9662;</span>
+        </div>
+        <div class="progress-sub" id="progress-count">0 / 2 Completed</div>
+      </div>
+    </div>
+
+    <div class="progress-drawer" id="progress-drawer">
+      <div class="drawer-label">Click a task to focus node:</div>
+      <div id="drawer-task-list"></div>
+    </div>
+  </div>
+
+  <!-- Infinite Canvas -->
+  <main id="canvas-viewport">
+    <div id="canvas-world">
+      <svg id="connections-svg"></svg>
+    </div>
+  </main>
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

@@ -10,17 +10,16 @@ import {
   deleteAllCanvasTasks,
   pushHistorySnapshot,
   undoCanvasAction,
-  redoCanvasAction
+  redoCanvasAction,
+  startGroupAwareAnimation,
+  stopGroupAwareAnimation
 } from './canvas.js';
-import { initAnimator } from './animator.js';
 import { initWizard, openWizardModal } from './wizard.js';
 import { initPomodoro } from './pomodoro.js';
 import { initShareModal } from './share.js';
 import { initVoiceModule, startVoiceMic } from './voice.js';
 
 const masterHudBtn = document.getElementById('master-hud-toggle');
-const masterHudLabel = document.getElementById('master-hud-label');
-const masterHudArrow = document.getElementById('master-hud-arrow');
 const workspaceHud = document.getElementById('workspace-hud');
 
 function clearSoloFlags() {
@@ -32,14 +31,10 @@ function setHudVisible(show) {
   if (!workspaceHud || !masterHudBtn) return;
   if (show) {
     workspaceHud.classList.remove('hud-hidden');
-    masterHudBtn.classList.add('open');
-    if (masterHudLabel) masterHudLabel.textContent = 'Hide Controls';
-    if (masterHudArrow) masterHudArrow.innerHTML = '&#9652;';
+    masterHudBtn.classList.add('hidden');
   } else {
     workspaceHud.classList.add('hud-hidden');
-    masterHudBtn.classList.remove('open');
-    if (masterHudLabel) masterHudLabel.textContent = 'Studio Controls';
-    if (masterHudArrow) masterHudArrow.innerHTML = '&#9662;';
+    masterHudBtn.classList.remove('hidden');
   }
 }
 window._setHudVisible = setHudVisible;
@@ -51,9 +46,43 @@ window._showSoloPanel = (panelName) => {
   });
 };
 
-if (masterHudBtn) {
-  masterHudBtn.onclick = () => setHudVisible(workspaceHud?.classList.contains('hud-hidden'));
+if (masterHudBtn) masterHudBtn.onclick = () => setHudVisible(true);
+document.getElementById('top-hide-hud-btn')?.addEventListener('click', () => setHudVisible(false));
+
+// Zoom bar sync
+const zoomRulerPct = document.getElementById('zoom-ruler-pct');
+window._syncZoomBar = (scale) => {
+  if (zoomRulerPct) zoomRulerPct.textContent = `${Math.round(scale * 100)}%`;
+};
+
+// Timer helper for voice commands ("focus timer 50 minutes")
+window._setPomodoroMinutesAndStart = (mins) => {
+  const presetBtn = document.querySelector(`.pomo-preset-btn[data-mins="${mins}"]`);
+  if (presetBtn) {
+    presetBtn.click();
+  } else {
+    const displayEl = document.getElementById('pomo-display');
+    if (displayEl) {
+      const mm = String(Math.max(1, mins)).padStart(2, '0');
+      displayEl.textContent = `${mm}:00`;
+    }
+  }
+  const startBtn = document.getElementById('pomo-start-btn');
+  if (startBtn && startBtn.textContent === 'Start') startBtn.click();
+};
+
+// Animate toggle button using group-chained sequence
+const animToggleBtn = document.getElementById('anim-toggle-btn');
+if (animToggleBtn) {
+  animToggleBtn.onclick = () => {
+    if (animToggleBtn.classList.contains('playing')) {
+      stopGroupAwareAnimation();
+    } else {
+      startGroupAwareAnimation(null);
+    }
+  };
 }
+window._reorderLayout = (topo) => reorderNodesLayout(topo);
 
 // Creation Bar Staging
 const creationBarWidget = document.getElementById('creation-bar-widget');
@@ -294,7 +323,6 @@ document.getElementById('group-add-tasks-btn')?.addEventListener('click', () => 
   groupTasksInput.value = '';
 });
 
-// Voice Vocabulary Guide Drawer
 const vocabDrawer = document.getElementById('voice-vocab-drawer');
 const vocabToggleBtn = document.getElementById('voice-vocab-toggle');
 const vocabArrow = document.getElementById('vocab-arrow');
@@ -313,7 +341,6 @@ document.getElementById('vocab-close-btn')?.addEventListener('click', (e) => {
   if (vocabArrow) vocabArrow.innerHTML = '&#9652;';
 });
 
-// Hero Ticker
 const heroOverlay = document.getElementById('hero-overlay');
 const dynamicLineEl = document.getElementById('hero-dynamic-line');
 const micDisclaimerModal = document.getElementById('mic-disclaimer-modal');
@@ -325,9 +352,9 @@ const heroOneLiners = [
   'Save <span style="color:#4ade80;">time.</span>',
   'Never lose your <span style="color:#f2cd5a;">progress</span>—download <span style="color:#00e5ff;">images</span> anytime.',
   'Control <span style="color:#4ade80;">everything</span> with your voice.',
-  'Say <span style="color:#f2cd5a;">"Create task banana"</span> then <span style="color:#00e5ff;">"Approve"</span> or <span style="color:#ee6e78;">"Deny."</span>',
+  'Say <span style="color:#f2cd5a;">"Zoom out 50%"</span> or <span style="color:#00e5ff;">"Show group 1."</span>',
   'Built for <span style="color:#00e5ff;">ADHD minds</span> that move fast.',
-  'Say <span style="color:#f2cd5a;">"Move banana down a little bit"</span> or <span style="color:#00e5ff;">"Move group 5 right far away."</span>',
+  'Say <span style="color:#f2cd5a;">"Create task banana"</span> then <span style="color:#00e5ff;">"Approve"</span> or <span style="color:#ee6e78;">"Deny."</span>',
   'Map <span style="color:#61a6f1;">code, games &amp; sprints</span> in seconds.',
   'Designed for <span style="color:#fdb256;">officials, leaders &amp; builders.</span>',
   'Reveal panels solo: <span style="color:#4ade80;">"Show progress bar"</span> or <span style="color:#f09bff;">"Show focus timer."</span>',
@@ -335,7 +362,7 @@ const heroOneLiners = [
   'Say <span style="color:#00e5ff;">"Switch to color 3"</span> to change themes hands-free.',
   'Zero bloat—<span style="color:#00e5ff;">lightning fast</span> on any device.',
   'Export your <span style="color:#f2cd5a;">full canvas map PNG</span> with a single word: <span style="color:#4ade80;">"Map."</span>',
-  'Say <span style="color:#4ade80;">"Timer chalao"</span> to launch focus blocks by voice.',
+  'Say <span style="color:#4ade80;">"Focus timer 50 minutes"</span> to start a deep session.',
   'Attach <span style="color:#61a6f1;">tutorials &amp; docs</span> right inside your nodes.',
   'Untangle messy plans with <span style="color:#f09bff;">Expand &amp; Contract.</span>',
   'Feel the <span style="color:#4ade80;">dopamine rush</span> of every green milestone.',
@@ -426,13 +453,18 @@ document.getElementById('tut-close-btn')?.addEventListener('click', () => tutori
 document.getElementById('tut-got-it-btn')?.addEventListener('click', () => tutorialPopup?.classList.add('hidden'));
 document.getElementById('open-tut-btn')?.addEventListener('click', () => tutorialPopup?.classList.remove('hidden'));
 
+const guidePill = document.getElementById('guide-pill');
+document.getElementById('close-guide-pill-btn')?.addEventListener('click', () => {
+  guidePill?.classList.add('hidden');
+});
+
 const guideSteps = [
-  { chip: 'STEP 1/6', chipBg: '#f2cd5a', chipFg: '#0b0b0e', html: 'Say <i>"Create task banana"</i> then <i>"Approve"</i> or <i>"Deny"</i>.' },
-  { chip: 'STEP 2/6', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Say <i>"Remove task 1 from group XYZ"</i> or <i>"Undo"</i> / <i>"Redo"</i>.' },
-  { chip: 'STEP 3/6', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'After <i>"Hide controls"</i>, say <i>"Show progress bar"</i> or <i>"Show focus timer"</i>.' },
-  { chip: 'STEP 4/6', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Say <i>"Share"</i> then <i>"Download result"</i> or <i>"Map"</i> for full canvas PNG.' },
+  { chip: 'STEP 1/6', chipBg: '#f2cd5a', chipFg: '#0b0b0e', html: 'Say <i>"Zoom out 50%"</i> or <i>"Show group 1"</i>.' },
+  { chip: 'STEP 2/6', chipBg: '#4ade80', chipFg: '#0b0b0e', html: 'Say <i>"Create task banana"</i> then <i>"Approve"</i> or <i>"Deny"</i>.' },
+  { chip: 'STEP 3/6', chipBg: '#ee6e78', chipFg: '#ffffff', html: 'Say <i>"Animate group 1"</i> or <i>"Focus timer 50 minutes"</i>.' },
+  { chip: 'STEP 4/6', chipBg: '#f09bff', chipFg: '#0b0b0e', html: 'Say <i>"Share"</i> then <i>"Download result"</i> or <i>"Map"</i>.' },
   { chip: 'STEP 5/6', chipBg: '#61a6f1', chipFg: '#0b0b0e', html: 'Say <i>"Expand"</i> or <i>"Contract"</i> to spread or pack your workspace.' },
-  { chip: 'STEP 6/6', chipBg: '#fdb256', chipFg: '#0b0b0e', html: 'Say <i>"Recenter everything"</i> or <i>"Close guide"</i> anytime!' }
+  { chip: 'STEP 6/6', chipBg: '#fdb256', chipFg: '#0b0b0e', html: 'Say <i>"Recenter everything"</i> or <i>"Undo"</i> / <i>"Redo"</i>.' }
 ];
 let currentPage = 0;
 
@@ -703,7 +735,6 @@ if (closeJarLidBtn && jarModal) {
 }
 
 initCanvas((celebrate) => updateProgressUI(celebrate));
-initAnimator();
 initWizard(applyTheme, (celebrate) => {
   state.groups = [];
   state.groupLinks = [];

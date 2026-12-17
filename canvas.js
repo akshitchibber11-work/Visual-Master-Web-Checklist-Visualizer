@@ -12,6 +12,8 @@ let draggedListId = null;
 let draggingGroupId = null;
 let groupDragLastMouse = { x: 0, y: 0 };
 let onStateChangeCallback = () => {};
+let animTimer = null;
+let animActive = false;
 
 const GROUP_COLORS = ['#f2cd5a', '#61a6f1', '#f09bff', '#ee6e78', '#fdb256', '#4ade80', '#00e5ff'];
 
@@ -163,6 +165,21 @@ export function applyTransform(smooth = false) {
   viewport.style.backgroundPosition = `${panX}px ${panY}px`;
   const gridStep = Math.max(8, 24 * scale);
   viewport.style.backgroundSize = `${gridStep}px ${gridStep}px, ${gridStep * 4}px ${gridStep * 4}px, ${gridStep * 4}px ${gridStep * 4}px`;
+  window._syncZoomBar?.(scale);
+}
+
+export function setZoomPercent(percent) {
+  const clampedPct = Math.min(Math.max(5, Number(percent) || 100), 300);
+  const newScale = clampedPct / 100;
+  const cxScreen = window.innerWidth / 2;
+  const cyScreen = window.innerHeight / 2;
+  const worldX = (cxScreen - state.view.panX) / state.view.scale;
+  const worldY = (cyScreen - state.view.panY) / state.view.scale;
+
+  state.view.scale = newScale;
+  state.view.panX = Math.round(cxScreen - worldX * newScale);
+  state.view.panY = Math.round(cyScreen - worldY * newScale);
+  applyTransform(true);
 }
 
 export function fitAllNodesInViewport() {
@@ -322,7 +339,7 @@ export function createNewGroup(requestedNum = null) {
   if (id >= state.nextGroupId) state.nextGroupId = id + 1;
 
   const color = GROUP_COLORS[(id - 1) % GROUP_COLORS.length];
-  const grp = { id, name: `Group ${id}`, color };
+  const grp = { id, name: `Group ${id}`, color, visible: true };
   state.groups.push(grp);
   state.groups.sort((a, b) => a.id - b.id);
   state.selectedGroupId = id;
@@ -331,6 +348,113 @@ export function createNewGroup(requestedNum = null) {
   window._refreshGroupDropdown?.();
   renderCanvas();
   return grp;
+}
+
+export function setAllGroupsVisibility(show) {
+  state.showGroupVisuals = show;
+  state.groups.forEach(g => { g.visible = show; });
+  renderCanvas();
+}
+
+export function showOnlySpecificGroup(groupId) {
+  const target = state.groups.find(g => g.id === groupId);
+  if (!target) return false;
+  state.showGroupVisuals = true;
+  state.selectedGroupId = groupId;
+  state.groups.forEach(g => {
+    g.visible = g.id === groupId;
+  });
+  window._refreshGroupDropdown?.();
+  renderCanvas();
+  return true;
+}
+
+export function getGroupStatusColor(groupId) {
+  const grpNodes = state.nodes.filter(n => n.groupId === groupId);
+  if (grpNodes.length === 0) return '#f2cd5a';
+  const doneCount = grpNodes.filter(n => n.done).length;
+  if (doneCount === grpNodes.length) return '#16a34a'; // All done -> Green
+  if (doneCount === 0) return '#ef4444'; // None done -> Red
+  return '#f2cd5a'; // Partial done -> Yellow
+}
+
+// Group-aware & group-chained animation sequence
+export function startGroupAwareAnimation(targetGroupId = null) {
+  stopGroupAwareAnimation();
+  const steps = [];
+
+  if (targetGroupId !== null) {
+    const grpNodes = state.nodes.filter(n => n.groupId === targetGroupId);
+    grpNodes.forEach(nd => steps.push({ type: 'node', nodeId: nd.id }));
+  } else {
+    // Animate groups in order, bridging between linked groups, then remaining loose nodes
+    const visitedGroupIds = new Set();
+    const orderedGroups = [...state.groups].sort((a, b) => a.id - b.id);
+
+    orderedGroups.forEach(grp => {
+      if (visitedGroupIds.has(grp.id)) return;
+      visitedGroupIds.add(grp.id);
+      const grpNodes = state.nodes.filter(n => n.groupId === grp.id);
+      grpNodes.forEach(nd => steps.push({ type: 'node', nodeId: nd.id }));
+
+      // Check if this group links to another group
+      const linked = state.groupLinks.find(l => l.fromGroup === grp.id || l.toGroup === grp.id);
+      if (linked) {
+        const otherGrpId = linked.fromGroup === grp.id ? linked.toGroup : linked.fromGroup;
+        const fromLast = grpNodes[grpNodes.length - 1];
+        const otherNodes = state.nodes.filter(n => n.groupId === otherGrpId);
+        const toFirst = otherNodes[0];
+        if (fromLast && toFirst) {
+          steps.push({ type: 'bridge', fromId: fromLast.id, toId: toFirst.id, groupId: otherGrpId });
+        }
+        if (!visitedGroupIds.has(otherGrpId)) {
+          visitedGroupIds.add(otherGrpId);
+          otherNodes.forEach(nd => steps.push({ type: 'node', nodeId: nd.id }));
+        }
+      }
+    });
+
+    state.nodes.filter(n => !n.groupId).forEach(nd => steps.push({ type: 'node', nodeId: nd.id }));
+  }
+
+  if (steps.length === 0) return;
+  animActive = true;
+  const btn = document.getElementById('anim-toggle-btn');
+  if (btn) btn.classList.add('playing');
+
+  let i = 0;
+  function stepNext() {
+    if (!animActive) return;
+    if (i >= steps.length) {
+      stopGroupAwareAnimation();
+      return;
+    }
+
+    const current = steps[i++];
+    if (current.type === 'node') {
+      state.activeBridgeEdge = null;
+      state.activeBlinkNodeId = current.nodeId;
+      renderCanvas();
+    } else if (current.type === 'bridge') {
+      state.activeBlinkNodeId = null;
+      state.activeBridgeEdge = { from: current.fromId, to: current.toId };
+      renderConnections();
+    }
+
+    animTimer = setTimeout(stepNext, 950);
+  }
+
+  stepNext();
+}
+
+export function stopGroupAwareAnimation() {
+  animActive = false;
+  clearTimeout(animTimer);
+  state.activeBlinkNodeId = null;
+  state.activeBridgeEdge = null;
+  const btn = document.getElementById('anim-toggle-btn');
+  if (btn) btn.classList.remove('playing');
+  renderCanvas();
 }
 
 export function renameGroup(groupId, newName = null) {
@@ -397,6 +521,8 @@ export function assignTasksToGroup(taskIndices, targetGroupId = null) {
   } else if (!grp) {
     grp = state.groups.length > 0 ? state.groups[state.groups.length - 1] : createNewGroup(1);
   }
+  grp.visible = true;
+  state.showGroupVisuals = true;
   state.selectedGroupId = grp.id;
 
   const movedNodes = [];
@@ -547,8 +673,8 @@ export function focusOnGroup(groupId) {
   const targetScale = Math.min(Math.max(0.15, Math.min(fitScaleX, fitScaleY)), 1.35);
 
   state.view.scale = targetScale;
-  state.view.panX = window.innerWidth / 2 - bounds.cx * targetScale;
-  state.view.panY = window.innerHeight / 2 - bounds.cy * targetScale;
+  state.view.panX = Math.round(window.innerWidth / 2 - bounds.cx * targetScale);
+  state.view.panY = Math.round(window.innerHeight / 2 - bounds.cy * targetScale);
 
   applyTransform(true);
   renderCanvas();
@@ -567,8 +693,8 @@ export function focusOnNode(nodeId) {
   state.focusedNodeId = nodeId;
   const targetScale = 1.3;
   state.view.scale = targetScale;
-  state.view.panX = window.innerWidth / 2 - (node.x + 95) * targetScale;
-  state.view.panY = window.innerHeight / 2 - (node.y + 40) * targetScale;
+  state.view.panX = Math.round(window.innerWidth / 2 - (node.x + 95) * targetScale);
+  state.view.panY = Math.round(window.innerHeight / 2 - (node.y + 40) * targetScale);
 
   applyTransform(true);
   renderCanvas();
@@ -581,18 +707,33 @@ export function focusOnNode(nodeId) {
   }, 2000);
 }
 
+// Zoom out to a balanced normal view showing nearby tasks & groups
 export function zoomOutRestore() {
   state.focusedNodeId = null;
-  if (state.savedViewBeforeZoom) {
-    state.view.scale = state.savedViewBeforeZoom.scale;
-    state.view.panX = state.savedViewBeforeZoom.panX;
-    state.view.panY = state.savedViewBeforeZoom.panY;
-    state.savedViewBeforeZoom = null;
-    applyTransform(true);
-    renderCanvas();
-  } else {
-    fitAllNodesInViewport();
+  state.savedViewBeforeZoom = null;
+
+  if (state.nodes.length === 0) {
+    recenterToOrigin();
+    return;
   }
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  state.nodes.forEach(n => {
+    if (n.x < minX) minX = n.x;
+    if (n.y < minY) minY = n.y;
+    if (n.x + 210 > maxX) maxX = n.x + 210;
+    if (n.y + 90 > maxY) maxY = n.y + 90;
+  });
+
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const normalScale = Math.max(0.25, Math.min(0.85, state.view.scale * 0.65));
+
+  state.view.scale = normalScale;
+  state.view.panX = Math.round(window.innerWidth / 2 - cx * normalScale);
+  state.view.panY = Math.round(window.innerHeight / 2 - cy * normalScale);
+  applyTransform(true);
+  renderCanvas();
 }
 
 export function connectNodeIds(idA, idB) {
@@ -727,7 +868,8 @@ export function renderCanvas() {
   state.nodes.forEach((node, index) => {
     const displayNum = index + 1;
     const grp = node.groupId ? state.groups.find(g => g.id === node.groupId) : null;
-    const grpBadgeHtml = grp && state.showGroupVisuals
+    const grpVisible = grp && state.showGroupVisuals && (grp.visible !== false);
+    const grpBadgeHtml = grpVisible
       ? `<span class="node-grp-tag" style="background:${grp.color}; color:#0b0b0e;">G${grp.id}</span>`
       : '';
 
@@ -931,12 +1073,13 @@ export function renderSidebarList() {
       .map((node, globalIndex) => ({ node, globalIndex }))
       .filter(({ node }) => node.groupId === grp.id);
 
+    const statusColor = getGroupStatusColor(grp.id);
     const header = document.createElement('div');
     header.className = 'seq-group-header';
     if (state.selectedGroupId === grp.id) header.classList.add('active-group');
     header.innerHTML = `
       <div style="display:flex; align-items:center; gap:6px; overflow:hidden;">
-        <span class="seq-grp-dot" style="background:${grp.color}; flex-shrink:0;"></span>
+        <span class="seq-grp-dot" style="background:${statusColor}; flex-shrink:0;"></span>
         <span class="seq-group-name" data-grp-id="${grp.id}" style="outline:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${grp.name}</span>
         <span class="seq-grp-count">(${grpNodes.length})</span>
       </div>
@@ -1001,8 +1144,12 @@ export function renderConnections() {
 
   if (state.showGroupVisuals) {
     state.groups.forEach(grp => {
+      if (grp.visible === false) return;
       const b = getGroupBounds(grp.id);
       if (!b) return;
+
+      // Color code: Green = all done, Yellow = partial done, Red = none done
+      const borderColor = getGroupStatusColor(grp.id);
 
       const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
       rect.setAttribute('x', b.x + 5000);
@@ -1011,9 +1158,9 @@ export function renderConnections() {
       rect.setAttribute('height', b.height);
       rect.setAttribute('rx', '26');
       rect.setAttribute('ry', '26');
-      rect.setAttribute('fill', 'rgba(242, 205, 90, 0.08)');
-      rect.setAttribute('stroke', '#f2cd5a');
-      rect.setAttribute('stroke-width', '3');
+      rect.setAttribute('fill', 'rgba(242, 205, 90, 0.06)');
+      rect.setAttribute('stroke', borderColor);
+      rect.setAttribute('stroke-width', '3.2');
       rect.setAttribute('stroke-dasharray', '10 7');
       svgLayer.appendChild(rect);
 
@@ -1021,7 +1168,8 @@ export function renderConnections() {
       handleEl.className = 'group-drag-handle';
       handleEl.style.left = `${b.x + 14}px`;
       handleEl.style.top = `${b.y - 13}px`;
-      handleEl.style.backgroundColor = grp.color || '#f2cd5a';
+      handleEl.style.backgroundColor = borderColor;
+      handleEl.style.color = borderColor === '#16a34a' || borderColor === '#ef4444' ? '#ffffff' : '#0b0b0e';
       handleEl.title = `Drag ${grp.name} to relocate all tasks inside it`;
       handleEl.innerHTML = `<span>&#9776; ${grp.name.toUpperCase()}</span>`;
 
@@ -1042,6 +1190,10 @@ export function renderConnections() {
     });
 
     state.groupLinks.forEach(link => {
+      const grpA = state.groups.find(g => g.id === link.fromGroup);
+      const grpB = state.groups.find(g => g.id === link.toGroup);
+      if (grpA?.visible === false || grpB?.visible === false) return;
+
       const b1 = getGroupBounds(link.fromGroup);
       const b2 = getGroupBounds(link.toGroup);
       if (!b1 || !b2) return;
@@ -1055,13 +1207,20 @@ export function renderConnections() {
       const perpX = -Math.sin(angle) * 5;
       const perpY = Math.cos(angle) * 5;
 
+      const isBridgeActive = state.activeBridgeEdge &&
+        ((state.activeBridgeEdge.from === b1.fromId && state.activeBridgeEdge.to === b2.toId) ||
+         true && state.groupLinks.some(gl => gl === link && state.activeBridgeEdge));
+
+      const strokeCol = isBridgeActive ? '#ef4444' : '#f2cd5a';
+      const strokeW = isBridgeActive ? '4.2' : '2.8';
+
       const lineA = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       lineA.setAttribute('x1', x1 + perpX);
       lineA.setAttribute('y1', y1 + perpY);
       lineA.setAttribute('x2', x2 + perpX);
       lineA.setAttribute('y2', y2 + perpY);
-      lineA.setAttribute('stroke', '#f2cd5a');
-      lineA.setAttribute('stroke-width', '2.8');
+      lineA.setAttribute('stroke', strokeCol);
+      lineA.setAttribute('stroke-width', strokeW);
       svgLayer.appendChild(lineA);
 
       const lineB = document.createElementNS('http://www.w3.org/2000/svg', 'line');
@@ -1069,8 +1228,8 @@ export function renderConnections() {
       lineB.setAttribute('y1', y1 - perpY);
       lineB.setAttribute('x2', x2 - perpX);
       lineB.setAttribute('y2', y2 - perpY);
-      lineB.setAttribute('stroke', '#f2cd5a');
-      lineB.setAttribute('stroke-width', '2.8');
+      lineB.setAttribute('stroke', strokeCol);
+      lineB.setAttribute('stroke-width', strokeW);
       svgLayer.appendChild(lineB);
     });
   }
@@ -1094,12 +1253,17 @@ export function renderConnections() {
     path.setAttribute('d', `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`);
     path.setAttribute('fill', 'none');
 
-    const isActiveEdge = state.activeBlinkNodeId === conn.from || state.activeBlinkNodeId === conn.to;
+    const isBridgeConn = state.activeBridgeEdge &&
+      ((state.activeBridgeEdge.from === conn.from && state.activeBridgeEdge.to === conn.to) ||
+       (state.activeBridgeEdge.from === conn.to && state.activeBridgeEdge.to === conn.from));
+
+    const isActiveEdge = state.activeBlinkNodeId === conn.from || state.activeBlinkNodeId === conn.to || isBridgeConn;
     if (isActiveEdge) {
       const targetNode = state.nodes.find(n => n.id === state.activeBlinkNodeId);
-      path.setAttribute('stroke', targetNode && targetNode.done ? '#16a34a' : '#ef4444');
-      path.setAttribute('stroke-width', '3.5');
-      path.setAttribute('stroke-opacity', '0.95');
+      const edgeColor = isBridgeConn ? '#ef4444' : (targetNode && targetNode.done ? '#16a34a' : '#ef4444');
+      path.setAttribute('stroke', edgeColor);
+      path.setAttribute('stroke-width', '4');
+      path.setAttribute('stroke-opacity', '0.98');
     } else {
       path.setAttribute('stroke', defaultLineColor);
       path.setAttribute('stroke-width', '2.3');

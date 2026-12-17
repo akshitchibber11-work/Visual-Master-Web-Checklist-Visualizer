@@ -1,4 +1,5 @@
 import { state, STUDIO_PALETTES } from './state.js';
+import { COMMANDS } from './commands.js';
 import {
   renderCanvas,
   renderConnections,
@@ -8,6 +9,7 @@ import {
   focusOnNode,
   focusOnGroup,
   zoomOutRestore,
+  setZoomPercent,
   recenterToOrigin,
   deleteAllCanvasTasks,
   expandWorkspace,
@@ -21,6 +23,10 @@ import {
   disconnectNodeIds,
   disconnectAllConnections,
   createNewGroup,
+  setAllGroupsVisibility,
+  showOnlySpecificGroup,
+  startGroupAwareAnimation,
+  stopGroupAwareAnimation,
   renameGroup,
   renameTaskNode,
   assignTasksToGroup,
@@ -28,7 +34,6 @@ import {
   deleteGroupById,
   linkGroupsDoubleLine
 } from './canvas.js';
-import { playSequence, pauseSequence } from './animator.js';
 import { downloadFullCanvasMapPNG } from './share.js';
 
 const WORD_NUMS = {
@@ -46,6 +51,50 @@ let onProgressUpdate = () => {};
 let lastExecutedKey = '';
 let lastExecutedAt = 0;
 let commandDebounceTimer = null;
+
+function parseWordNumber(val) {
+  if (!val) return -1;
+  const lower = String(val).toLowerCase().trim();
+  if (/^\d+$/.test(lower)) return parseInt(lower, 10);
+  return Object.prototype.hasOwnProperty.call(WORD_NUMS, lower) ? WORD_NUMS[lower] : -1;
+}
+
+function setTaskDoneByIndex(idx, doneState) {
+  if (idx < 0 || idx >= state.nodes.length) return false;
+  if (!shouldExecuteDeduplicated(`cmd:item-done:${idx}:${doneState}`, 1400)) return false;
+  pushHistorySnapshot();
+  const newlyCompleted = doneState && !state.nodes[idx].done;
+  state.nodes[idx].done = doneState;
+  renderCanvas();
+  onProgressUpdate(newlyCompleted);
+  return true;
+}
+
+function runRegistryCommands(normalized) {
+  const helpers = { parseWordNumber, setTaskDoneByIndex };
+
+  for (const cmd of COMMANDS) {
+    if (Array.isArray(cmd.triggers)) {
+      const matchedTrigger = cmd.triggers.find(t => normalized === t.toLowerCase() || new RegExp(`\\b${t.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(normalized));
+      if (matchedTrigger) {
+        if (!shouldExecuteDeduplicated(`reg:${cmd.id}`, 1300)) return true;
+        cmd.run(null, helpers);
+        return true;
+      }
+    }
+
+    if (cmd.pattern instanceof RegExp) {
+      const match = normalized.match(cmd.pattern);
+      if (match) {
+        if (!shouldExecuteDeduplicated(`reg:${cmd.id}:${match[0]}`, 1300)) return true;
+        cmd.run(match, helpers);
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
 
 export function initVoiceModule(updateProgressFn) {
   onProgressUpdate = updateProgressFn;
@@ -478,6 +527,8 @@ function parseMoveCommand(normalized) {
 }
 
 function handleCanvasControlCommands(normalized) {
+  if (runRegistryCommands(normalized)) return true;
+
   const vcreateModal = document.getElementById('voice-create-modal');
   const isQuickCreateOpen = vcreateModal && !vcreateModal.classList.contains('hidden');
 
@@ -597,11 +648,6 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  if (/\b(hide (all )?controls|controls chupao|controls band karo)\b/.test(normalized)) {
-    if (!shouldExecuteDeduplicated('cmd:hud-hide', 1400)) return true;
-    window._setHudVisible?.(false);
-    return true;
-  }
   if (/\b(show (all )?controls|open controls|controls dikhao)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:hud-show', 1400)) return true;
     window._setHudVisible?.(true);
@@ -695,16 +741,26 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
+  // Group visibility: "don't show groups", "show group 5", "show groups"
   if (/\b(don'?t show groups|do not show groups|hide groups|groups chupao|hide group outlines)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:groups-hide', 1400)) return true;
-    state.showGroupVisuals = false;
-    renderCanvas();
+    setAllGroupsVisibility(false);
     return true;
   }
+
+  const showSpecificGroupMatch = normalized.match(/\b(?:show|display|highlight)\s+group\s+(.+)$/);
+  if (showSpecificGroupMatch) {
+    const grp = findGroupByToken(showSpecificGroupMatch[1]);
+    if (grp && !grp._virtual) {
+      if (!shouldExecuteDeduplicated(`cmd:show-grp:${grp.id}`, 1400)) return true;
+      showOnlySpecificGroup(grp.id);
+    }
+    return true;
+  }
+
   if (/\b(show groups|display groups|groups dikhao)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:groups-show', 1400)) return true;
-    state.showGroupVisuals = true;
-    renderCanvas();
+    setAllGroupsVisibility(true);
     return true;
   }
 
@@ -714,7 +770,7 @@ function handleCanvasControlCommands(normalized) {
     const grpB = findGroupByToken(linkGroupsMatch[2]);
     if (grpA && grpB && grpA.id !== grpB.id) {
       if (!shouldExecuteDeduplicated(`cmd:link-grp:${grpA.id}:${grpB.id}`, 1500)) return true;
-      state.showGroupVisuals = true;
+      setAllGroupsVisibility(true);
       linkGroupsDoubleLine(grpA.id, grpB.id);
     }
     return true;
@@ -750,7 +806,7 @@ function handleCanvasControlCommands(normalized) {
 
   if (/\b(?:add|put|assign|move)\s+(?:all\s+)?tasks?\s+(?:in|into|to)\s+all(?:\s+groups)?\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:assign-all-grps', 1600)) return true;
-    state.showGroupVisuals = true;
+    setAllGroupsVisibility(true);
     distributeTasksAcrossAllGroups();
     return true;
   }
@@ -762,7 +818,7 @@ function handleCanvasControlCommands(normalized) {
       ? parseInt(assignGroupByNumMatch[2], 10)
       : (state.selectedGroupId || state.groups[state.groups.length - 1]?.id || 1);
     if (targets.length > 0 && shouldExecuteDeduplicated(`cmd:assign-grp:${targets.length}:${targets[0]}:${targetGrpId}`, 1600)) {
-      state.showGroupVisuals = true;
+      setAllGroupsVisibility(true);
       assignTasksToGroup(targets, targetGrpId);
     }
     return true;
@@ -776,7 +832,7 @@ function handleCanvasControlCommands(normalized) {
     const hi = Math.min(200, Math.max(startG, endG));
     if (shouldExecuteDeduplicated(`cmd:add-grp-range:${lo}:${hi}`, 1600)) {
       window._showSoloPanel?.('toolbar');
-      state.showGroupVisuals = true;
+      setAllGroupsVisibility(true);
       for (let g = lo; g <= hi; g++) {
         if (!state.groups.some(existing => existing.id === g)) createNewGroup(g);
       }
@@ -789,7 +845,7 @@ function handleCanvasControlCommands(normalized) {
     const reqNum = addGroupMatch[1] ? parseInt(addGroupMatch[1], 10) : null;
     if (!shouldExecuteDeduplicated(`cmd:add-grp:${reqNum || 'next'}`, 1400)) return true;
     window._showSoloPanel?.('toolbar');
-    state.showGroupVisuals = true;
+    setAllGroupsVisibility(true);
     createNewGroup(reqNum);
     return true;
   }
@@ -813,7 +869,6 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  // Group-scoped task removal ("remove task 1 from group XYZ", "delete task 2 from group 1")
   const fromGroupDeleteMatch = normalized.match(/\b(?:delete|remove)\s+(?:the\s+)?(.+?)\s+from\s+group\s+(.+)$/);
   if (fromGroupDeleteMatch) {
     const grp = findGroupByToken(fromGroupDeleteMatch[2]);
@@ -878,6 +933,16 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
+  // Percentage Zoom In / Zoom Out ("zoom out 50%", "zoom in 75%", "zoom out 100%", "zoom in 200%")
+  const zoomPctMatch = normalized.match(/\bzoom\s+(?:in|out)?\s*(?:to\s+)?(\d+)\s*%?\b/);
+  if (zoomPctMatch) {
+    const pct = parseInt(zoomPctMatch[1], 10);
+    if (!shouldExecuteDeduplicated(`cmd:zoom-pct:${pct}`, 1200)) return true;
+    setZoomPercent(pct);
+    return true;
+  }
+
+  // Smart Zoom Out back to normal view showing nearby items
   if (/\b(zoom out|zoom back|reset zoom|normal zoom)\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:zoom-out', 1400)) return true;
     zoomOutRestore();
@@ -895,18 +960,16 @@ function handleCanvasControlCommands(normalized) {
     }
   }
 
-  const timerMinsMatch = normalized.match(/\b(?:timer chalao|start (?:the )?(?:timer|pomodoro|focus))\s+(?:for\s+)?(\d+)\s*(?:min|mins|minute|minutes)?\b/);
+  // Focus Timer (supports 50 minutes, 25 minutes, or any spoken minutes)
+  const timerMinsMatch = normalized.match(/\b(?:focus\s+timer|timer chalao|start\s+(?:the\s+)?(?:focus\s+)?timer|start\s+(?:the\s+)?(?:pomodoro|focus))\s*(?:for\s+)?(\d+)\s*(?:min|mins|minute|minutes)?\b/);
   if (timerMinsMatch) {
     const mins = parseInt(timerMinsMatch[1], 10);
     if (!shouldExecuteDeduplicated(`cmd:timer-mins:${mins}`, 1500)) return true;
     window._showSoloPanel?.('timer');
-    const presetBtn = document.querySelector(`.pomo-preset-btn[data-mins="${mins}"]`);
-    if (presetBtn) presetBtn.click();
-    const startBtn = document.getElementById('pomo-start-btn');
-    if (startBtn && startBtn.textContent === 'Start') startBtn.click();
+    window._setPomodoroMinutesAndStart?.(mins);
     return true;
   }
-  if (/\b(timer chalao|start (?:the )?(?:timer|pomodoro|focus)|resume (?:the )?(?:timer|pomodoro|focus))\b/.test(normalized)) {
+  if (/\b(timer chalao|start (?:the )?(?:focus\s+)?timer|start (?:the )?(?:pomodoro|focus)|resume (?:the )?(?:timer|pomodoro|focus))\b/.test(normalized)) {
     if (!shouldExecuteDeduplicated('cmd:timer-start')) return true;
     window._showSoloPanel?.('timer');
     const startBtn = document.getElementById('pomo-start-btn');
@@ -947,14 +1010,25 @@ function handleCanvasControlCommands(normalized) {
     return true;
   }
 
-  if (/\b(start|play)\s+(the\s+)?animation\b/.test(normalized)) {
-    if (!shouldExecuteDeduplicated('cmd:anim-play')) return true;
-    playSequence();
+  // Group-Scoped Animation ("animate group 1") & Full Group-Chained Animation ("animate" / "start animation")
+  const animGroupMatch = normalized.match(/\b(?:animate|start\s+animation\s+(?:for|on)?)\s+group\s+(.+)$/);
+  if (animGroupMatch) {
+    const grp = findGroupByToken(animGroupMatch[1]);
+    if (grp && !grp._virtual) {
+      if (!shouldExecuteDeduplicated(`cmd:anim-grp:${grp.id}`, 1400)) return true;
+      startGroupAwareAnimation(grp.id);
+    }
+    return true;
+  }
+
+  if (/\b(start|play)\s+(the\s+)?animation\b|^animate$/.test(normalized)) {
+    if (!shouldExecuteDeduplicated('cmd:anim-play', 1400)) return true;
+    startGroupAwareAnimation(null);
     return true;
   }
   if (/\b(stop|pause)\s+(the\s+)?animation\b/.test(normalized)) {
-    if (!shouldExecuteDeduplicated('cmd:anim-stop')) return true;
-    pauseSequence();
+    if (!shouldExecuteDeduplicated('cmd:anim-stop', 1400)) return true;
+    stopGroupAwareAnimation();
     return true;
   }
 

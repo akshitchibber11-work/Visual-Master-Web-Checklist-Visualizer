@@ -1,3 +1,6 @@
+import { inject } from '@vercel/analytics';
+inject();
+
 import { state, STUDIO_PALETTES, getContrastIsDark } from './state.js';
 import {
   initCanvas,

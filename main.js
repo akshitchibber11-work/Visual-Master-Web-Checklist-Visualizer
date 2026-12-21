@@ -781,3 +781,173 @@ setTimeout(() => {
 });
 }
 bindChaiJarEvents();
+
+import { extractStateFromPngFile, saveLocalDraft } from './import-recovery.js';
+
+// CMY_RESTORE_MODAL_V1
+(() => {
+  const modal = document.getElementById('cmly-restore-modal');
+  const closeBtn = document.getElementById('cmly-restore-close');
+  const dropzone = document.getElementById('cmly-restore-dropzone');
+  const fileInput = document.getElementById('cmly-restore-file');
+  const statusEl = document.getElementById('cmly-restore-status');
+  const applyBtn = document.getElementById('cmly-restore-apply');
+  if (!modal || !fileInput || !applyBtn) return;
+
+  let parsedState = null;
+
+  function openRestoreModal() {
+    parsedState = null;
+    applyBtn.disabled = true;
+    if (statusEl) statusEl.textContent = 'Waiting for your last session map image...';
+    modal.classList.remove('is-hidden');
+  }
+
+  function closeRestoreModal() {
+    modal.classList.add('is-hidden');
+  }
+
+  function ensureRestoreButton() {
+    const buttons = Array.from(document.querySelectorAll('button'));
+    const proceedBtn = buttons.find((b) => /proceed/i.test(b.textContent || ''));
+    if (!proceedBtn || !proceedBtn.parentElement) return;
+    if (proceedBtn.parentElement.querySelector('.cmly-restore-prev-btn')) return;
+
+    const restoreBtn = document.createElement('button');
+    restoreBtn.type = 'button';
+    restoreBtn.className = 'cmly-restore-prev-btn';
+    restoreBtn.textContent = 'Restore Prev Session';
+    restoreBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openRestoreModal();
+    });
+    proceedBtn.parentElement.insertBefore(restoreBtn, proceedBtn);
+  }
+
+  const observer = new MutationObserver(ensureRestoreButton);
+  observer.observe(document.body, { childList: true, subtree: true });
+  ensureRestoreButton();
+
+  async function handleFile(file) {
+    if (!file) return;
+    if (file.name.toLowerCase().endsWith('.json')) {
+      try {
+        parsedState = JSON.parse(await file.text());
+        applyBtn.disabled = !(Array.isArray(parsedState?.nodes) || Array.isArray(parsedState?.tasks));
+        if (statusEl) statusEl.textContent = `Ready to restore ${(parsedState?.nodes?.length ?? parsedState?.tasks?.length ?? 0)} tasks from JSON.`;
+      } catch {
+        parsedState = null;
+        applyBtn.disabled = true;
+        if (statusEl) statusEl.textContent = 'Invalid JSON file.';
+      }
+      return;
+    }
+
+    const result = await extractStateFromPngFile(file);
+    if (result.state) {
+      parsedState = result.state;
+      applyBtn.disabled = false;
+      if (statusEl) statusEl.textContent = `Verified last-session map (${(result.state.nodes?.length ?? result.state.tasks?.length ?? 0)} tasks). Click Restore Map.`;
+    } else {
+      parsedState = null;
+      applyBtn.disabled = true;
+      if (statusEl) {
+        statusEl.textContent = 'No embedded session data found. Only images exported from your last session can be parsed.';
+      }
+    }
+  }
+
+  fileInput.addEventListener('change', () => handleFile(fileInput.files?.[0]));
+  closeBtn?.addEventListener('click', closeRestoreModal);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeRestoreModal();
+  });
+
+  dropzone?.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('is-dragover');
+  });
+  dropzone?.addEventListener('dragleave', () => dropzone.classList.remove('is-dragover'));
+  dropzone?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('is-dragover');
+    handleFile(e.dataTransfer?.files?.[0]);
+  });
+
+  applyBtn.addEventListener('click', () => {
+    if (!parsedState) return;
+    saveLocalDraft(parsedState);
+    window.dispatchEvent(new CustomEvent('cmly:stage-imported-map', { detail: parsedState }));
+    closeRestoreModal();
+  });
+})();
+import { embedStateInPngBlob } from './import-recovery.js';
+
+window.addEventListener('cmly:export-map-png', async (event) => {
+  const detail = event?.detail || {};
+  const { blob, state, filename = 'clear-my-list-yaar-map.png' } = detail;
+  if (!blob || !state) return;
+
+  const taggedBlob = await embedStateInPngBlob(blob, state);
+  const url = URL.createObjectURL(taggedBlob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+});
+window.cmlyExportWithMetadata = async function cmlyExportWithMetadata(blob, state, filename = 'clear-my-list-yaar-map.png') {
+  if (!blob) return;
+  const payloadState = state || { tasks: [], groups: [], links: [], exportedAt: new Date().toISOString() };
+  const taggedBlob = await embedStateInPngBlob(blob, payloadState);
+  try { saveLocalDraft(payloadState); } catch {}
+  const url = URL.createObjectURL(taggedBlob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+// CMY_HYDRATE_RESTORED_MAP
+window.addEventListener('cmly:stage-imported-map', (event) => {
+  const payload = event?.detail;
+  if (!payload) return;
+
+  const nodes = Array.isArray(payload.nodes)
+    ? payload.nodes
+    : (payload.tasks || []).map((t, i) => ({
+        id: t.id || i + 1,
+        groupId: t.groupId ?? null,
+        title: t.title || 'Restored task',
+        x: typeof t.x === 'number' ? t.x : (i % 4) * 240 - 300,
+        y: typeof t.y === 'number' ? t.y : Math.floor(i / 4) * 140 - 120,
+        color: t.color || '#2563eb',
+        done: Boolean(t.done)
+      }));
+
+  state.nodes = JSON.parse(JSON.stringify(nodes));
+  state.groups = JSON.parse(JSON.stringify(payload.groups || []));
+  state.groupLinks = JSON.parse(JSON.stringify(payload.groupLinks || []));
+  state.connections = JSON.parse(JSON.stringify(payload.connections || []));
+  state.showGroupVisuals = payload.showGroupVisuals !== undefined ? Boolean(payload.showGroupVisuals) : true;
+  state.nextGroupId = payload.nextGroupId || (state.groups.reduce((m, g) => Math.max(m, g.id || 0), 0) + 1);
+  state.selectedGroupId = payload.selectedGroupId ?? null;
+  state.nextId = payload.nextId || (state.nodes.reduce((m, n) => Math.max(m, n.id || 0), 0) + 1);
+  state.activeTopology = payload.activeTopology || 'grid';
+  state.focusMinutesLogged = Number(payload.focusMinutesLogged) || 0;
+
+  if (payload.bgColor) applyTheme(payload.bgColor);
+
+  document.getElementById('hero-overlay')?.classList.add('hidden');
+  document.getElementById('wizard-modal')?.classList.add('hidden');
+  document.getElementById('quick-setup-modal')?.classList.add('hidden');
+  document.body.classList.add('workspace-active');
+
+  renderCanvas();
+  renderConnections();
+  renderSidebarList();
+  if (typeof updateProgress === 'function') updateProgress();
+});

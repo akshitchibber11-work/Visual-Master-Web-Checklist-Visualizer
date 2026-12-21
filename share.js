@@ -1,5 +1,6 @@
 import { state, getContrastIsDark } from './state.js';
 import { getGroupBounds } from './canvas.js';
+import { embedStateInPngBlob, saveLocalDraft } from './import-recovery.js';
 
 export function initShareModal() {
   const modal = document.getElementById('share-modal');
@@ -52,7 +53,26 @@ export function initShareModal() {
   }
 }
 
-export function downloadFullCanvasMapPNG() {
+export function buildSerializableMapState() {
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    groups: JSON.parse(JSON.stringify(state.groups || [])),
+    groupLinks: JSON.parse(JSON.stringify(state.groupLinks || [])),
+    showGroupVisuals: Boolean(state.showGroupVisuals),
+    nextGroupId: state.nextGroupId || 1,
+    selectedGroupId: state.selectedGroupId ?? null,
+    nodes: JSON.parse(JSON.stringify(state.nodes || [])),
+    connections: JSON.parse(JSON.stringify(state.connections || [])),
+    nextId: state.nextId || 1,
+    activeTopology: state.activeTopology || 'grid',
+    bgColor: state.bgColor || '#61a6f1',
+    themeName: state.themeName || 'Sky Studio',
+    focusMinutesLogged: Number(state.focusMinutesLogged) || 0
+  };
+}
+
+export async function downloadFullCanvasMapPNG() {
   const offCanvas = document.createElement('canvas');
   const ctx = offCanvas.getContext('2d');
 
@@ -201,10 +221,19 @@ export function downloadFullCanvasMapPNG() {
   ctx.font = '800 13px Inter, sans-serif';
   ctx.fillText(`CLEAR MY LIST YAAR MAP • ${state.nodes.length} NODES • ${new Date().toLocaleDateString()}`, 28, height - 24);
 
+  const snapshot = buildSerializableMapState();
+  saveLocalDraft(snapshot);
+
+  const rawBlob = await new Promise(resolve => offCanvas.toBlob(resolve, 'image/png'));
+  const finalBlob = rawBlob ? await embedStateInPngBlob(rawBlob, snapshot) : null;
+
   const link = document.createElement('a');
   link.download = `clearmylistyaar-map-${Date.now()}.png`;
-  link.href = offCanvas.toDataURL('image/png');
+  link.href = finalBlob ? URL.createObjectURL(finalBlob) : offCanvas.toDataURL('image/png');
+  document.body.appendChild(link);
   link.click();
+  link.remove();
+  if (finalBlob) setTimeout(() => URL.revokeObjectURL(link.href), 1500);
 }
 
 function truncateText(ctx, text, maxWidth) {

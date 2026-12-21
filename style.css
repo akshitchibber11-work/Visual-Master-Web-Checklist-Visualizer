@@ -361,3 +361,114 @@ input[type="color"] { border: none; width: 22px; height: 22px; background: none;
 .node-link-input { width: 100%; border: 1.5px solid var(--border); border-radius: 6px; padding: 5px 7px; font-size: 0.75rem; font-weight: 600; background: var(--bg); color: var(--fg); outline: none; user-select: text; }
 .node-link-hint { font-size: 0.65rem; color: var(--muted); font-weight: 700; }
 #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
+
+/* CMY_RESTORE_MODAL_V1 */
+.cmly-restore-prev-btn {
+  background: #7c3aed;
+  color: #ffffff;
+  border: 2px solid #18181b;
+  box-shadow: 3px 3px 0px #18181b;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  margin-right: 10px;
+}
+.cmly-restore-prev-btn:hover {
+  background: #6d28d9;
+}
+.cmly-restore-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.cmly-restore-backdrop.is-hidden {
+  display: none !important;
+}
+.cmly-restore-card {
+  width: min(480px, 95vw);
+  background: #121218;
+  color: #f4f4f5;
+  border: 2px solid #7c3aed;
+  box-shadow: 6px 6px 0px #000000;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.cmly-restore-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cmly-restore-top h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.cmly-restore-top button {
+  background: transparent;
+  color: #e4e4e7;
+  border: none;
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+.cmly-restore-dropzone {
+  border: 2px dashed rgba(167, 139, 250, 0.65);
+  border-radius: 12px;
+  padding: 22px 16px;
+  text-align: center;
+  background: rgba(124, 58, 237, 0.08);
+}
+.cmly-restore-dropzone.is-dragover {
+  border-color: #00e5ff;
+  background: rgba(0, 229, 255, 0.12);
+}
+.cmly-restore-heading {
+  margin: 0 0 8px;
+  font-weight: 800;
+  font-size: 0.98rem;
+}
+.cmly-restore-warning {
+  margin: 0 0 14px;
+  font-size: 0.82rem;
+  color: #fbbf24;
+  line-height: 1.4;
+}
+.cmly-choose-btn {
+  display: inline-block;
+  background: #7c3aed;
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 9px 16px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cmly-restore-status {
+  font-size: 0.83rem;
+  color: #a1a1aa;
+}
+.cmly-restore-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.cmly-restore-apply {
+  background: #16a34a;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cmly-restore-apply:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

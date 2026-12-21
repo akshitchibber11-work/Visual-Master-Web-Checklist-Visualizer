@@ -500,3 +500,78 @@ input[type="color"] { border: none; width: 22px; height: 22px; background: none;
   outline: 2px dashed #4ade80;
   background: rgba(74, 222, 128, 0.14);
 }
+/* CMY_GROUPS_V3 */
+#drawer-task-list .seq-group-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: grab;
+  user-select: none;
+}
+#drawer-task-list .seq-group-header.cmly-grp-top::before,
+#drawer-task-list .seq-group-header.cmly-grp-bottom::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  border-radius: 999px;
+  background: #ef4444;
+  pointer-events: none;
+  z-index: 50;
+}
+#drawer-task-list .seq-group-header.cmly-grp-top::before { top: -5px; }
+#drawer-task-list .seq-group-header.cmly-grp-bottom::after { bottom: -5px; }
+#drawer-task-list .seq-group-header.cmly-grp-into {
+  outline: 2px dashed #4ade80;
+  background: rgba(74, 222, 128, 0.14);
+}
+.seq-grp-controls { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.seq-grp-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cmly-grp-hidden-row { display: none !important; }
+/* CMY_GRP_DND_FOLD */
+#drawer-task-list .seq-group-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: grab;
+}
+#drawer-task-list .seq-group-header.grp-drop-before::before,
+#drawer-task-list .seq-group-header.grp-drop-after::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  border-radius: 999px;
+  background: #ef4444;
+  pointer-events: none;
+  z-index: 40;
+}
+#drawer-task-list .seq-group-header.grp-drop-before::before { top: -5px; }
+#drawer-task-list .seq-group-header.grp-drop-after::after { bottom: -5px; }
+.seq-grp-right { display: inline-flex; align-items: center; gap: 4px; }
+.seq-grp-fold-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.seq-grp-body-hidden { display: none !important; }

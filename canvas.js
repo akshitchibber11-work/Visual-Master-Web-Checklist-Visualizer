@@ -1093,6 +1093,8 @@ function appendSidebarNodeRow(container, node, globalIndex, indented = false) {
   container.appendChild(item);
 }
 
+let draggedGroupId = null;
+
 export function renderSidebarList() {
   if (!nodeListEl) return;
   nodeListEl.innerHTML = '';
@@ -1106,6 +1108,7 @@ export function renderSidebarList() {
   });
 
   state.groups.forEach(grp => {
+    if (grp.collapsed === undefined) grp.collapsed = false;
     const grpNodes = state.nodes
       .map((node, globalIndex) => ({ node, globalIndex }))
       .filter(({ node }) => node.groupId === grp.id);
@@ -1113,14 +1116,20 @@ export function renderSidebarList() {
     const statusColor = getGroupStatusColor(grp.id);
     const header = document.createElement('div');
     header.className = 'seq-group-header';
+    header.draggable = true;
+    header.dataset.grpId = String(grp.id);
     if (state.selectedGroupId === grp.id) header.classList.add('active-group');
+
     header.innerHTML = `
       <div style="display:flex; align-items:center; gap:6px; overflow:hidden;">
         <span class="seq-grp-dot" style="background:${statusColor}; flex-shrink:0;"></span>
         <span class="seq-group-name" data-grp-id="${grp.id}" style="outline:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${grp.name}</span>
         <span class="seq-grp-count">(${grpNodes.length})</span>
       </div>
-      <button class="seq-grp-add-btn" title="Add a node inside ${grp.name}">+</button>
+      <div class="seq-grp-right">
+        <button type="button" class="seq-grp-fold-btn" title="${grp.collapsed ? 'Expand group' : 'Minimize group'}">${grp.collapsed ? '▸' : '▾'}</button>
+        <button type="button" class="seq-grp-add-btn" title="Add a node inside ${grp.name}">+</button>
+      </div>
     `;
 
     const nameSpan = header.querySelector('.seq-group-name');
@@ -1141,6 +1150,7 @@ export function renderSidebarList() {
     });
 
     header.onclick = (e) => {
+      if (e.target.closest('.seq-grp-fold-btn, .seq-grp-add-btn')) return;
       if (e.target === nameSpan && nameSpan.isContentEditable) return;
       state.selectedGroupId = grp.id;
       window._refreshGroupDropdown?.();
@@ -1152,26 +1162,101 @@ export function renderSidebarList() {
       renameGroup(grp.id, null);
     };
 
+    header.querySelector('.seq-grp-fold-btn').onclick = (e) => {
+      e.stopPropagation();
+      grp.collapsed = !grp.collapsed;
+      renderSidebarList();
+    };
+
     header.querySelector('.seq-grp-add-btn').onclick = (e) => {
       e.stopPropagation();
       window._addTaskToGroup?.(grp.id);
     };
+
+    // Group drag-and-drop (above/below other groups)
+    header.addEventListener('dragstart', (e) => {
+      if (e.target.closest('button')) { e.preventDefault(); return; }
+      draggedGroupId = grp.id;
+      draggedListId = null;
+      e.dataTransfer?.setData('text/plain', `grp:${grp.id}`);
+    });
+
+    header.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      nodeListEl.querySelectorAll('.grp-drop-before, .grp-drop-after, .drag-over')
+        .forEach(el => el.classList.remove('grp-drop-before', 'grp-drop-after', 'drag-over'));
+      if (draggedGroupId && draggedGroupId !== grp.id) {
+        const rect = header.getBoundingClientRect();
+        const after = (e.clientY - rect.top) >= rect.height * 0.5;
+        header.dataset.grpEdge = after ? 'after' : 'before';
+        header.classList.add(after ? 'grp-drop-after' : 'grp-drop-before');
+      } else if (draggedListId) {
+        header.classList.add('drag-over');
+      }
+    });
+
+    header.addEventListener('dragleave', () => {
+      header.classList.remove('grp-drop-before', 'grp-drop-after', 'drag-over');
+    });
+
+    header.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const edge = header.dataset.grpEdge === 'after' ? 'after' : 'before';
+      header.classList.remove('grp-drop-before', 'grp-drop-after', 'drag-over');
+
+      if (draggedGroupId && draggedGroupId !== grp.id) {
+        const srcIdx = state.groups.findIndex(g => g.id === draggedGroupId);
+        const tgtIdx = state.groups.findIndex(g => g.id === grp.id);
+        draggedGroupId = null;
+        if (srcIdx === -1 || tgtIdx === -1) return;
+        pushHistorySnapshot();
+        const [movedGrp] = state.groups.splice(srcIdx, 1);
+        const newTgtIdx = state.groups.findIndex(g => g.id === grp.id);
+        state.groups.splice(edge === 'after' ? newTgtIdx + 1 : newTgtIdx, 0, movedGrp);
+        renderSidebarList();
+        renderCanvas();
+        renderConnections();
+        return;
+      }
+
+      if (draggedListId) {
+        const srcId = draggedListId;
+        draggedListId = null;
+        const node = state.nodes.find(n => n.id === srcId);
+        if (!node) return;
+        pushHistorySnapshot();
+        node.groupId = grp.id;
+        reorderNodesLayout(state.activeTopology || 'grid');
+        renderSidebarList();
+        renderCanvas();
+        renderConnections();
+      }
+    });
+
+    header.addEventListener('dragend', () => {
+      draggedGroupId = null;
+      nodeListEl.querySelectorAll('.grp-drop-before, .grp-drop-after, .drag-over')
+        .forEach(el => el.classList.remove('grp-drop-before', 'grp-drop-after', 'drag-over'));
+    });
 
     nodeListEl.appendChild(header);
 
     if (grpNodes.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'seq-group-empty';
+      if (grp.collapsed) empty.classList.add('seq-grp-body-hidden');
       empty.textContent = 'Empty — say "Add task 1, 2 to group"';
       nodeListEl.appendChild(empty);
     }
 
     grpNodes.forEach(({ node, globalIndex }) => {
       appendSidebarNodeRow(nodeListEl, node, globalIndex, true);
+      if (grp.collapsed) {
+        nodeListEl.lastElementChild?.classList.add('seq-grp-body-hidden');
+      }
     });
   });
 }
-
 export function renderConnections() {
   if (!svgLayer || !world) return;
   svgLayer.innerHTML = '';
@@ -1310,3 +1395,160 @@ export function renderConnections() {
     svgLayer.appendChild(path);
   });
 }
+// CMY_GROUPS_V3
+(() => {
+  if (window.__cmlyGroupsV3) return;
+  window.__cmlyGroupsV3 = true;
+
+  const collapsed = new Set();
+  let dragType = null;
+  let dragId = null;
+
+  const drawer = () => document.getElementById('drawer-task-list');
+
+  function clearDrop(root) {
+    root?.querySelectorAll('.cmly-grp-top,.cmly-grp-bottom,.cmly-grp-into')
+      .forEach(el => el.classList.remove('cmly-grp-top','cmly-grp-bottom','cmly-grp-into'));
+  }
+
+  function syncDrawer() {
+    const root = drawer();
+    if (!root) return;
+    const headers = Array.from(root.querySelectorAll('.seq-group-header'));
+    headers.forEach((hdr, i) => {
+      const grp = state.groups[i];
+      if (!grp) return;
+      hdr.dataset.grpId = String(grp.id);
+      hdr.draggable = true;
+
+      let ctrl = hdr.querySelector('.seq-grp-controls');
+      if (!ctrl) {
+        const addBtn = hdr.querySelector('.seq-grp-add-btn');
+        ctrl = document.createElement('div');
+        ctrl.className = 'seq-grp-controls';
+
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'seq-grp-btn cmly-grp-toggle';
+        toggle.textContent = collapsed.has(grp.id) ? '▸' : '▾';
+
+        const rename = document.createElement('button');
+        rename.type = 'button';
+        rename.className = 'seq-grp-btn cmly-grp-rename';
+        rename.textContent = '✎';
+
+        ctrl.append(toggle, rename);
+        if (addBtn) ctrl.append(addBtn);
+        hdr.append(ctrl);
+      } else {
+        const t = ctrl.querySelector('.cmly-grp-toggle');
+        if (t) t.textContent = collapsed.has(grp.id) ? '▸' : '▾';
+      }
+    });
+
+    let activeGid = null;
+    let isCollapsed = false;
+    Array.from(root.children).forEach(el => {
+      if (el.classList.contains('seq-group-header')) {
+        activeGid = Number(el.dataset.grpId);
+        isCollapsed = collapsed.has(activeGid);
+        el.classList.remove('cmly-grp-hidden-row');
+        return;
+      }
+      if (activeGid !== null) el.classList.toggle('cmly-grp-hidden-row', isCollapsed);
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const root = drawer();
+    if (!root || !root.contains(e.target)) return;
+
+    const toggle = e.target.closest('.cmly-grp-toggle');
+    if (toggle) {
+      e.preventDefault(); e.stopPropagation();
+      const gid = Number(toggle.closest('.seq-group-header')?.dataset?.grpId);
+      if (!gid) return;
+      collapsed.has(gid) ? collapsed.delete(gid) : collapsed.add(gid);
+      syncDrawer();
+      return;
+    }
+
+    const rename = e.target.closest('.cmly-grp-rename');
+    if (rename) {
+      e.preventDefault(); e.stopPropagation();
+      const gid = Number(rename.closest('.seq-group-header')?.dataset?.grpId);
+      const grp = state.groups.find(g => g.id === gid);
+      if (!grp) return;
+      const next = window.prompt('Rename group:', grp.name);
+      if (next && next.trim()) {
+        pushHistorySnapshot();
+        grp.name = next.trim();
+        window._refreshGroupDropdown?.();
+        renderSidebarList(); renderCanvas(); renderConnections();
+      }
+    }
+  }, true);
+
+  document.addEventListener('dragstart', (e) => {
+    const root = drawer();
+    if (!root || !root.contains(e.target)) return;
+    if (e.target.closest('button')) { e.preventDefault(); return; }
+    const row = e.target.closest('.node-list-item');
+    if (row?.dataset?.nodeId) { dragType = 'node'; dragId = Number(row.dataset.nodeId); return; }
+    const hdr = e.target.closest('.seq-group-header');
+    if (hdr?.dataset?.grpId) { dragType = 'group'; dragId = Number(hdr.dataset.grpId); }
+  }, true);
+
+  document.addEventListener('dragover', (e) => {
+    const root = drawer();
+    if (!root || !dragId || !root.contains(e.target)) return;
+    e.preventDefault();
+    clearDrop(root);
+    const hdr = e.target.closest('.seq-group-header');
+    if (!hdr?.dataset?.grpId) return;
+    const tid = Number(hdr.dataset.grpId);
+    if (dragType === 'group' && tid !== dragId) {
+      const r = hdr.getBoundingClientRect();
+      const after = (e.clientY - r.top) >= r.height * 0.5;
+      hdr.dataset.edge = after ? 'after' : 'before';
+      hdr.classList.add(after ? 'cmly-grp-bottom' : 'cmly-grp-top');
+    } else if (dragType === 'node') {
+      hdr.classList.add('cmly-grp-into');
+    }
+  }, true);
+
+  document.addEventListener('drop', (e) => {
+    const root = drawer();
+    if (!root || !dragId || !root.contains(e.target)) return;
+    e.preventDefault(); e.stopPropagation();
+    const hdr = e.target.closest('.seq-group-header');
+    const kind = dragType; const sid = dragId;
+    const edge = hdr?.dataset?.edge === 'after' ? 'after' : 'before';
+    dragType = null; dragId = null;
+    clearDrop(root);
+    if (!hdr?.dataset?.grpId) return;
+    const tid = Number(hdr.dataset.grpId);
+
+    if (kind === 'group' && tid !== sid) {
+      const si = state.groups.findIndex(g => g.id === sid);
+      const ti = state.groups.findIndex(g => g.id === tid);
+      if (si === -1 || ti === -1) return;
+      pushHistorySnapshot();
+      const [moved] = state.groups.splice(si, 1);
+      const nti = state.groups.findIndex(g => g.id === tid);
+      state.groups.splice(edge === 'after' ? nti + 1 : nti, 0, moved);
+      renderSidebarList(); renderCanvas(); renderConnections();
+    } else if (kind === 'node') {
+      const node = state.nodes.find(n => n.id === sid);
+      if (!node) return;
+      pushHistorySnapshot();
+      node.groupId = tid;
+      reorderNodesLayout(state.activeTopology || 'grid');
+      renderSidebarList(); renderCanvas(); renderConnections();
+    }
+  }, true);
+
+  document.addEventListener('dragend', () => { dragType = null; dragId = null; clearDrop(drawer()); }, true);
+  new MutationObserver(syncDrawer).observe(document.body, { childList: true, subtree: true });
+  syncDrawer();
+})();

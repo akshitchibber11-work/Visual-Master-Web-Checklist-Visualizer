@@ -1037,20 +1037,57 @@ function appendSidebarNodeRow(container, node, globalIndex, indented = false) {
     deleteNodeAndBridge(node.id);
   });
 
-  item.addEventListener('dragstart', () => { draggedListId = node.id; });
+  item.dataset.nodeId = String(node.id);
+  item.dataset.groupId = node.groupId == null ? '' : String(node.groupId);
+
+  item.addEventListener('dragstart', (e) => {
+    draggedListId = node.id;
+    e.dataTransfer?.setData('text/plain', String(node.id));
+  });
+  item.addEventListener('dragend', () => {
+    draggedListId = null;
+    nodeListEl?.querySelectorAll('.drag-over, .cmly-drop-top, .cmly-drop-bottom, .cmly-group-drop')
+      .forEach(el => el.classList.remove('drag-over', 'cmly-drop-top', 'cmly-drop-bottom', 'cmly-group-drop'));
+  });
   item.addEventListener('dragover', (e) => {
     e.preventDefault();
-    if (draggedListId !== node.id) item.classList.add('drag-over');
+    if (!draggedListId || draggedListId === node.id) return;
+    nodeListEl?.querySelectorAll('.cmly-drop-top, .cmly-drop-bottom')
+      .forEach(el => el.classList.remove('cmly-drop-top', 'cmly-drop-bottom'));
+    const rect = item.getBoundingClientRect();
+    const isBottom = (e.clientY - rect.top) >= rect.height * 0.5;
+    item.dataset.dropEdge = isBottom ? 'after' : 'before';
+    item.classList.add(isBottom ? 'cmly-drop-bottom' : 'cmly-drop-top');
   });
-  item.addEventListener('dragleave', () => { item.classList.remove('drag-over'); });
+  item.addEventListener('dragleave', () => {
+    item.classList.remove('drag-over', 'cmly-drop-top', 'cmly-drop-bottom');
+  });
   item.addEventListener('drop', (e) => {
     e.preventDefault();
-    item.classList.remove('drag-over');
-    if (draggedListId && draggedListId !== node.id) {
-      pushHistorySnapshot();
-      if (connectNodeIds(draggedListId, node.id)) renderConnections();
-    }
+    const srcId = draggedListId || Number(e.dataTransfer?.getData('text/plain'));
+    const edge = item.dataset.dropEdge === 'after' ? 'after' : 'before';
+    const targetGroupId = item.dataset.groupId === '' ? null : Number(item.dataset.groupId);
+    nodeListEl?.querySelectorAll('.drag-over, .cmly-drop-top, .cmly-drop-bottom, .cmly-group-drop')
+      .forEach(el => el.classList.remove('drag-over', 'cmly-drop-top', 'cmly-drop-bottom', 'cmly-group-drop'));
     draggedListId = null;
+    if (!srcId || srcId === node.id) return;
+
+    const srcIdx = state.nodes.findIndex(n => n.id === srcId);
+    const tgtIdx = state.nodes.findIndex(n => n.id === node.id);
+    if (srcIdx === -1 || tgtIdx === -1) return;
+
+    pushHistorySnapshot();
+    const [moved] = state.nodes.splice(srcIdx, 1);
+    moved.groupId = targetGroupId;
+    const newTgtIdx = state.nodes.findIndex(n => n.id === node.id);
+    const insertIdx = edge === 'after' ? newTgtIdx + 1 : newTgtIdx;
+    state.nodes.splice(insertIdx, 0, moved);
+
+    reorderNodesLayout(state.activeTopology || 'grid');
+    renderSidebarList();
+    renderCanvas();
+    renderConnections();
+    onStateChangeCallback(false);
   });
 
   container.appendChild(item);

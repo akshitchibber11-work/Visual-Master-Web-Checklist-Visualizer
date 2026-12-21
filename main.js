@@ -951,3 +951,185 @@ window.addEventListener('cmly:stage-imported-map', (event) => {
   renderSidebarList();
   if (typeof updateProgress === 'function') updateProgress();
 });
+
+// CMY_SIDEBAR_DND_V3
+(() => {
+  let dragNodeId = null;
+  let isDragging = false;
+
+  function clearLines(root = document) {
+    root.querySelectorAll('.cmly-drop-line-top, .cmly-drop-line-bottom, .cmly-dnd-group-target, .cmly-dnd-dragging')
+      .forEach(el => el.classList.remove('cmly-drop-line-top', 'cmly-drop-line-bottom', 'cmly-dnd-group-target', 'cmly-dnd-dragging'));
+  }
+
+  function rebuildGroupChains() {
+    const groupIds = new Set([null, ...(state.groups || []).map(g => g.id)]);
+    const allIds = new Set((state.nodes || []).map(n => n.id));
+
+    state.connections = (state.connections || []).filter(c => {
+      const a = state.nodes.find(n => n.id === c.from);
+      const b = state.nodes.find(n => n.id === c.to);
+      if (!a || !b || !allIds.has(c.from) || !allIds.has(c.to)) return false;
+      return (a.groupId ?? null) !== (b.groupId ?? null);
+    });
+
+    groupIds.forEach(gid => {
+      const members = state.nodes.filter(n => (n.groupId ?? null) === gid);
+      for (let i = 0; i < members.length - 1; i += 1) {
+        state.connections.push({ from: members[i].id, to: members[i + 1].id });
+      }
+    });
+  }
+
+  function findGroupIdNear(el) {
+    const host = el.closest('[data-group-id], .sidebar-group, .group-block');
+    if (host?.dataset?.groupId !== undefined && host.dataset.groupId !== '') {
+      return Number(host.dataset.groupId);
+    }
+    let prev = el.previousElementSibling;
+    while (prev) {
+      const m = (prev.textContent || '').match(/Group\s+(\d+)/i);
+      if (m) return Number(m[1]);
+      prev = prev.previousElementSibling;
+    }
+    return null;
+  }
+
+  function commitMove({ sourceId, targetNodeId = null, targetGroupId = undefined, edge = 'before' }) {
+    if (!sourceId || sourceId === targetNodeId) return;
+    const fromIdx = state.nodes.findIndex(n => n.id === sourceId);
+    if (fromIdx === -1) return;
+
+    if (typeof pushHistorySnapshot === 'function') pushHistorySnapshot();
+
+    const [moved] = state.nodes.splice(fromIdx, 1);
+    const target = targetNodeId ? state.nodes.find(n => n.id === targetNodeId) : null;
+    const nextGroupId =
+      targetGroupId !== undefined ? targetGroupId : (target ? (target.groupId ?? null) : (moved.groupId ?? null));
+
+    moved.groupId = nextGroupId;
+
+    let insertIdx = state.nodes.length;
+    if (target) {
+      const refIdx = state.nodes.findIndex(n => n.id === target.id);
+      insertIdx = edge === 'after' ? refIdx + 1 : refIdx;
+    } else if (nextGroupId !== null) {
+      const firstInGroup = state.nodes.findIndex(n => (n.groupId ?? null) === nextGroupId);
+      insertIdx = firstInGroup >= 0 ? firstInGroup : state.nodes.length;
+    }
+
+    state.nodes.splice(insertIdx, 0, moved);
+
+    if (typeof reorderNodesLayout === 'function') {
+      reorderNodesLayout(state.activeTopology || 'grid');
+    }
+
+    rebuildGroupChains();
+    renderCanvas();
+    renderConnections();
+    renderSidebarList();
+    if (typeof updateProgress === 'function') updateProgress();
+  }
+
+  function getContainer() {
+    return (
+      document.getElementById('sidebar-list') ||
+      document.getElementById('sequence-list') ||
+      document.querySelector('.sidebar-panel, .organizer-panel, aside')
+    );
+  }
+
+  function bindDnD() {
+    if (isDragging) return;
+    const container = getContainer();
+    if (!container) return;
+
+    // Group headers: transfer into group (green dashed)
+    container.querySelectorAll('[data-group-id], .group-header, .sidebar-group-header').forEach(hdr => {
+      const rawGid = hdr.dataset.groupId || (hdr.textContent || '').match(/Group\s+(\d+)/i)?.[1];
+      const gid = rawGid ? Number(rawGid) : null;
+      if (!gid || hdr.dataset.cmlyG3 === '1') return;
+      hdr.dataset.cmlyG3 = '1';
+
+      hdr.addEventListener('dragover', (e) => {
+        if (!dragNodeId) return;
+        e.preventDefault();
+        clearLines(container);
+        hdr.classList.add('cmly-dnd-group-target');
+      });
+      hdr.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const srcId = dragNodeId || Number(e.dataTransfer?.getData('text/plain'));
+        isDragging = false;
+        dragNodeId = null;
+        clearLines(container);
+        commitMove({ sourceId: srcId, targetGroupId: gid, edge: 'before' });
+      });
+    });
+
+    // Task rows: red line above (before) or below (after) for exact slot insertion
+    const rows = container.querySelectorAll('[data-node-id], [data-id], .sidebar-task-item, .task-list-item');
+    rows.forEach(row => {
+      const rawId = row.dataset.nodeId || row.dataset.id;
+      const nodeId = rawId ? Number(rawId) : null;
+      if (!nodeId) return;
+
+      row.draggable = true;
+      row.classList.add('cmly-dnd-row');
+      if (row.dataset.cmlyR3 === '1') return;
+      row.dataset.cmlyR3 = '1';
+
+      row.addEventListener('dragstart', (e) => {
+        isDragging = true;
+        dragNodeId = nodeId;
+        row.classList.add('cmly-dnd-dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(nodeId));
+        }
+      });
+
+      row.addEventListener('dragend', () => {
+        isDragging = false;
+        dragNodeId = null;
+        clearLines(container);
+      });
+
+      row.addEventListener('dragover', (e) => {
+        if (!dragNodeId || dragNodeId === nodeId) return;
+        e.preventDefault();
+        clearLines(container);
+        const rect = row.getBoundingClientRect();
+        const edge = (e.clientY - rect.top) >= rect.height * 0.5 ? 'after' : 'before';
+        row.dataset.cmlyEdge = edge;
+        row.classList.add(edge === 'after' ? 'cmly-drop-line-bottom' : 'cmly-drop-line-top');
+      });
+
+      row.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const srcId = dragNodeId || Number(e.dataTransfer?.getData('text/plain'));
+        const edge = row.dataset.cmlyEdge === 'after' ? 'after' : 'before';
+        const gid = findGroupIdNear(row);
+        isDragging = false;
+        dragNodeId = null;
+        clearLines(container);
+        commitMove({ sourceId: srcId, targetNodeId: nodeId, targetGroupId: gid, edge });
+      });
+    });
+  }
+
+  if (typeof renderSidebarList === 'function') {
+    const prev = window.renderSidebarList;
+    window.renderSidebarList = function (...args) {
+      const res = prev.apply(this, args);
+      bindDnD();
+      return res;
+    };
+  }
+
+  const mo = new MutationObserver(() => {
+    if (!isDragging) bindDnD();
+  });
+  mo.observe(document.body, { childList: true, subtree: true });
+  bindDnD();
+})();

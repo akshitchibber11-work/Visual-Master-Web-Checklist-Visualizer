@@ -472,3 +472,31 @@ input[type="color"] { border: none; width: 22px; height: 22px; background: none;
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* CMY_SIDEBAR_DND_V4 */
+#drawer-task-list .node-list-item {
+  position: relative;
+  cursor: grab;
+}
+#drawer-task-list .node-list-item:active {
+  cursor: grabbing;
+}
+#drawer-task-list .node-list-item.cmly-drop-top::before,
+#drawer-task-list .node-list-item.cmly-drop-bottom::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 3px;
+  border-radius: 999px;
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+  pointer-events: none;
+  z-index: 40;
+}
+#drawer-task-list .node-list-item.cmly-drop-top::before { top: -5px; }
+#drawer-task-list .node-list-item.cmly-drop-bottom::after { bottom: -5px; }
+#drawer-task-list .seq-group-header.cmly-group-drop {
+  outline: 2px dashed #4ade80;
+  background: rgba(74, 222, 128, 0.14);
+}

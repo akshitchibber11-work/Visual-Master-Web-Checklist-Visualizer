@@ -63,6 +63,23 @@
   </section>
 
   <!-- STANDALONE HIDE/SHOW CONTROLS BUTTON WHEN ALL CONTROLS ARE HIDDEN -->
+  
+<!-- CENTER-SCREEN OPEN JAR MODAL -->
+<div id="jar-modal" class="modal-backdrop hidden">
+<div class="jar-modal-stage">
+  <div class="jar-lid-floating" id="jar-modal-lid">
+    <div class="lid-grip"></div>
+  </div>
+  <div class="jar-open-card">
+    <div class="jar-card-ribbon">&#9749; CHAI TIP JAR</div>
+    <div class="jar-qr-frame">
+      <img id="fampay-qr-img" src="./Asset/QR.jpeg" onerror="this.onerror=null;this.src='./Asset/QR.jpg';" alt="FamPay QR Code" />
+    </div>
+    <p class="jar-chai-note">"Fund us a Chai: We add your name to our Jar"</p>
+    <button id="close-jar-lid-btn" class="close-lid-btn">Close Lid</button>
+  </div>
+</div>
+</div>
   <button id="master-hud-toggle" class="master-hud-btn hidden" title="Show workspace controls">
     <span class="hud-pulse-dot"></span>
     <span id="master-hud-label">Show Controls</span>

@@ -754,3 +754,30 @@ initShareModal();
 initVoiceModule((celebrate) => updateProgressUI(celebrate));
 renderCanvas();
 updateProgressUI(false);
+
+function bindChaiJarEvents() {
+const trigger = document.getElementById('chai-jar-trigger');
+const modal = document.getElementById('jar-modal');
+const lid = document.getElementById('jar-modal-lid');
+const closeBtn = document.getElementById('close-jar-lid-btn');
+if (!trigger || !modal) return;
+
+trigger.addEventListener('click', (e) => {
+e.preventDefault();
+e.stopPropagation();
+trigger.classList.add('jar-hidden-dock');
+lid?.classList.remove('lid-closed');
+modal.classList.remove('hidden');
+});
+
+closeBtn?.addEventListener('click', (e) => {
+e.preventDefault();
+e.stopPropagation();
+lid?.classList.add('lid-closed');
+setTimeout(() => {
+  modal.classList.add('hidden');
+  trigger.classList.remove('jar-hidden-dock');
+}, 280);
+});
+}
+bindChaiJarEvents();

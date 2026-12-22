@@ -626,12 +626,18 @@ export function linkGroupsDoubleLine(groupAId, groupBId) {
   return false;
 }
 
-export function getGroupBounds(groupId) {
+export function getGroupBounds(groupId, seen = new Set()) {
+  if (seen.has(groupId)) return null;
+  seen.add(groupId);
+
   const grpNodes = state.nodes.filter(n => n.groupId === groupId);
-  if (grpNodes.length === 0) return null;
+  const childGroups = state.groups.filter(g => g.parentGroupId === groupId);
 
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let hasAny = false;
+
   grpNodes.forEach(n => {
+    hasAny = true;
     const el = document.querySelector(`.task-node[data-id="${n.id}"]`);
     const w = el ? el.offsetWidth : 210;
     const h = el ? el.offsetHeight : 85;
@@ -641,7 +647,20 @@ export function getGroupBounds(groupId) {
     if (n.y + h > maxY) maxY = n.y + h;
   });
 
-  const pad = 26;
+  childGroups.forEach(cg => {
+    const cb = getGroupBounds(cg.id, seen);
+    if (!cb) return;
+    hasAny = true;
+    if (cb.x < minX) minX = cb.x;
+    if (cb.y < minY) minY = cb.y;
+    if (cb.x + cb.width > maxX) maxX = cb.x + cb.width;
+    if (cb.y + cb.height > maxY) maxY = cb.y + cb.height;
+  });
+
+  if (!hasAny) return null;
+
+  const grp = state.groups.find(g => g.id === groupId);
+  const pad = 26 + (grp?.depth || 0) * 14;
   return {
     x: minX - pad,
     y: minY - pad - 10,
@@ -1552,3 +1571,20 @@ export function renderConnections() {
   new MutationObserver(syncDrawer).observe(document.body, { childList: true, subtree: true });
   syncDrawer();
 })();
+// CMY_NESTED_SIDEBAR_INDENT
+const _origRenderSidebarList = renderSidebarList;
+export function renderSidebarListNested() {
+  _origRenderSidebarList();
+  const list = document.getElementById('drawer-task-list');
+  if (!list) return;
+  const headers = Array.from(list.querySelectorAll('.seq-group-header'));
+  headers.forEach(hdr => {
+    const gid = Number(hdr.dataset.grpId);
+    const grp = state.groups.find(g => g.id === gid);
+    const depth = grp?.depth || 0;
+    if (depth > 0) {
+      hdr.style.marginLeft = `${depth * 16}px`;
+      hdr.style.borderLeft = '2px solid rgba(255,255,255,0.22)';
+    }
+  });
+}

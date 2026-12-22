@@ -2,62 +2,77 @@ import { state, STUDIO_PALETTES } from './state.js';
 import { renderCanvas, renderConnections, renderSidebarList, reorderNodesLayout, createNewGroup } from './canvas.js';
 
 let selectedPalette = STUDIO_PALETTES[0];
-let parsedEntries = [];
+let parsedTree = [];
 
-export function parseTaskEntries(rawText) {
+export function parseNestedGroups(rawText) {
   const input = String(rawText || '').trim();
   if (!input) {
     return [
-      { title: 'Task 1: Brainstorm', groupName: null },
-      { title: 'Task 2: Build Core', groupName: null },
-      { title: 'Task 3: Polish & Ship', groupName: null }
+      { type: 'task', name: 'Task 1: Brainstorm' },
+      { type: 'task', name: 'Task 2: Build Core' },
+      { type: 'task', name: 'Task 3: Polish & Ship' }
     ];
   }
 
-  const entries = [];
-  let buf = '';
-  let depth = 0;
-  let activeGroupName = null;
+  let i = 0;
+  let autoGroupIdx = 1;
 
-  const flush = (val, grpName) => {
-    const cleaned = val.replace(/[()]/g, '').trim();
-    if (!cleaned) return;
-    entries.push({ title: cleaned, groupName: grpName });
-  };
+  function parseList(stopAtParen) {
+    const items = [];
+    let buf = '';
 
-  for (let i = 0; i < input.length; i += 1) {
-    const ch = input[i];
-    if (ch === '(') {
-      if (depth === 0) {
-        activeGroupName = buf.replace(/[()]/g, '').trim() || `Group ${entries.length + 1}`;
+    while (i < input.length) {
+      const ch = input[i];
+
+      if (ch === '(') {
+        const groupName = buf.trim() || `Group ${autoGroupIdx++}`;
         buf = '';
+        i += 1;
+        const children = parseList(true);
+        items.push({ type: 'group', name: groupName, children });
+      } else if (ch === ')') {
+        if (stopAtParen) {
+          const leaf = buf.trim();
+          if (leaf) items.push({ type: 'task', name: leaf });
+          i += 1;
+          return items;
+        }
+        buf += ch;
+        i += 1;
+      } else if (ch === ',') {
+        const leaf = buf.trim();
+        if (leaf) items.push({ type: 'task', name: leaf });
+        buf = '';
+        i += 1;
       } else {
         buf += ch;
+        i += 1;
       }
-      depth += 1;
-    } else if (ch === ')') {
-      depth = Math.max(0, depth - 1);
-      if (depth === 0) {
-        flush(buf, activeGroupName);
-        activeGroupName = null;
-        buf = '';
-      } else {
-        buf += ch;
-      }
-    } else if (ch === ',') {
-      flush(buf, activeGroupName);
-      buf = '';
-    } else {
-      buf += ch;
     }
+
+    const tail = buf.trim();
+    if (tail) items.push({ type: 'task', name: tail });
+    return items;
   }
 
-  if (buf.trim()) flush(buf, activeGroupName);
-  return entries;
+  return parseList(false);
 }
 
-export function buildInlineGroupWorkspace(rawText, palette, applyThemeFn, updateProgressFn) {
-  const entries = parseTaskEntries(rawText);
+function flattenPreview(nodes, prefix = '') {
+  const out = [];
+  for (const item of nodes) {
+    if (item.type === 'task') {
+      out.push({ label: prefix ? `[${prefix}] ${item.name}` : item.name });
+    } else {
+      const nextPrefix = prefix ? `${prefix} > ${item.name}` : item.name;
+      out.push(...flattenPreview(item.children || [], nextPrefix));
+    }
+  }
+  return out;
+}
+
+export function buildNestedGroupWorkspace(rawText, palette, applyThemeFn, updateProgressFn) {
+  const tree = parseNestedGroups(rawText);
   const pal = palette || selectedPalette || STUDIO_PALETTES[0];
 
   state.themeName = pal.label;
@@ -72,67 +87,76 @@ export function buildInlineGroupWorkspace(rawText, palette, applyThemeFn, update
   state.nextGroupId = 1;
   state.selectedGroupId = null;
 
-  const groupMap = new Map();
-  const groupOrder = [];
+  let nodeCursor = 0;
+  const topGroupIds = [];
 
-  entries.forEach((entry, idx) => {
-    let groupId = null;
-    if (entry.groupName) {
-      const key = entry.groupName.toLowerCase();
-      if (!groupMap.has(key)) {
+  function walk(items, parentGroupId, depth) {
+    let prevNodeId = null;
+
+    for (const item of items) {
+      if (item.type === 'group') {
         const grp = createNewGroup();
-        grp.name = entry.groupName;
+        grp.name = item.name;
+        grp.parentGroupId = parentGroupId ?? null;
+        grp.depth = depth;
         grp.visible = true;
-        groupMap.set(key, grp);
-        groupOrder.push(grp);
+        if (parentGroupId == null) topGroupIds.push(grp.id);
+
+        const childIds = walk(item.children || [], grp.id, depth + 1);
+        if (childIds.length > 0) {
+          if (prevNodeId !== null) {
+            state.connections.push({ from: prevNodeId, to: childIds[0] });
+          }
+          prevNodeId = childIds[childIds.length - 1];
+        }
+      } else {
+        const id = state.nextId++;
+        const col = 300 + (nodeCursor % 4) * 240;
+        const row = 140 + Math.floor(nodeCursor / 4) * 150 + depth * 45;
+        state.nodes.push({
+          id,
+          groupId: parentGroupId ?? null,
+          title: item.name,
+          x: col,
+          y: row,
+          color: pal.nodeColors[nodeCursor % pal.nodeColors.length],
+          done: false
+        });
+        nodeCursor += 1;
+
+        if (prevNodeId !== null) {
+          state.connections.push({ from: prevNodeId, to: id });
+        }
+        prevNodeId = id;
       }
-      groupId = groupMap.get(key).id;
     }
 
-    const id = state.nextId++;
-    state.nodes.push({
-      id,
-      groupId,
-      title: entry.title,
-      x: 300 + idx * 240,
-      y: groupId ? 240 : 120,
-      color: pal.nodeColors[idx % pal.nodeColors.length],
-      done: false
-    });
-  });
-
-  groupOrder.forEach((grp, gIdx) => {
-    const members = state.nodes.filter(n => n.groupId === grp.id);
-    for (let i = 0; i < members.length - 1; i += 1) {
-      state.connections.push({ from: members[i].id, to: members[i + 1].id });
-    }
-    if (gIdx > 0 && members.length > 0) {
-      state.groupLinks.push({ fromGroup: groupOrder[gIdx - 1].id, toGroup: grp.id });
-    }
-  });
-
-  const loose = state.nodes.filter(n => n.groupId === null);
-  for (let i = 0; i < loose.length - 1; i += 1) {
-    state.connections.push({ from: loose[i].id, to: loose[i + 1].id });
+    return prevNodeId !== null ? [prevNodeId] : [];
   }
 
-  if (groupOrder.length > 0) {
-    state.selectedGroupId = groupOrder[groupOrder.length - 1].id;
+  walk(tree, null, 0);
+
+  for (let i = 0; i < topGroupIds.length - 1; i += 1) {
+    state.groupLinks.push({ fromGroup: topGroupIds[i], toGroup: topGroupIds[i + 1] });
+  }
+
+  if (state.groups.length > 0) {
+    state.selectedGroupId = state.groups[state.groups.length - 1].id;
   }
 
   state._wizardBuiltGroups = true;
   window._refreshGroupDropdown?.();
 
-  reorderNodesLayout('grid');
-  renderCanvas();
-  renderSidebarList();
-  renderConnections();
+  reorderNodesLayout?.('grid');
+  renderCanvas?.();
+  renderSidebarList?.();
+  renderConnections?.();
   updateProgressFn?.(false);
 }
 
 window.cmlyParseAndBuildGroups = (rawText, paletteLabel) => {
   const pal = STUDIO_PALETTES.find(p => p.label.toLowerCase() === String(paletteLabel || '').toLowerCase()) || selectedPalette;
-  buildInlineGroupWorkspace(rawText, pal, window._cmlyApplyTheme, window._cmlyUpdateProgress);
+  buildNestedGroupWorkspace(rawText, pal, window._cmlyApplyTheme, window._cmlyUpdateProgress);
 };
 
 export function initWizard(applyThemeFn, updateProgressFn) {
@@ -146,6 +170,8 @@ export function initWizard(applyThemeFn, updateProgressFn) {
   const styleGrid = document.getElementById('wizard-style-grid');
   const summaryText = document.getElementById('wizard-summary-text');
   const previewBox = document.getElementById('blueprint-preview-box');
+
+  if (!modal || !step1 || !step2 || !taskInput || !styleGrid) return;
 
   styleGrid.innerHTML = '';
   STUDIO_PALETTES.forEach((palette, idx) => {
@@ -168,54 +194,65 @@ export function initWizard(applyThemeFn, updateProgressFn) {
     styleGrid.appendChild(card);
   });
 
-  document.getElementById('wizard-next-btn').onclick = () => {
-    parsedEntries = parseTaskEntries(taskInput.value);
-    const groupNames = [...new Set(parsedEntries.map(e => e.groupName).filter(Boolean))];
-    const count = parsedEntries.length;
-    summaryText.innerHTML =
-      `You have scheduled <strong>${count} task${count === 1 ? '' : 's'}</strong>` +
-      (groupNames.length ? ` across <strong>${groupNames.join(', ')}</strong>` : '') +
-      ` using the <strong>${selectedPalette.label}</strong> palette.`;
-
-    previewBox.innerHTML = '';
-    parsedEntries.forEach((entry, idx) => {
-      const chip = document.createElement('div');
-      chip.className = 'bp-node-chip';
-      const label = entry.groupName ? `[${entry.groupName}] ${entry.title}` : entry.title;
-      chip.innerHTML = `<span>#${idx + 1}</span> <span>${label}</span>`;
-      previewBox.appendChild(chip);
-      if (idx < parsedEntries.length - 1) {
-        const arrow = document.createElement('span');
-        arrow.className = 'bp-arrow';
-        arrow.textContent = '→';
-        previewBox.appendChild(arrow);
+  const nextBtn = document.getElementById('wizard-next-btn');
+  if (nextBtn) {
+    nextBtn.onclick = () => {
+      parsedTree = parseNestedGroups(taskInput.value);
+      const flat = flattenPreview(parsedTree);
+      const count = flat.length;
+      if (summaryText) {
+        summaryText.innerHTML =
+          `You have scheduled <strong>${count} task${count === 1 ? '' : 's'}</strong> using the <strong>${selectedPalette.label}</strong> palette.`;
       }
-    });
+      if (previewBox) {
+        previewBox.innerHTML = '';
+        flat.forEach((entry, idx) => {
+          const chip = document.createElement('div');
+          chip.className = 'bp-node-chip';
+          chip.innerHTML = `<span>#${idx + 1}</span> <span>${entry.label}</span>`;
+          previewBox.appendChild(chip);
+          if (idx < flat.length - 1) {
+            const arrow = document.createElement('span');
+            arrow.className = 'bp-arrow';
+            arrow.textContent = '→';
+            previewBox.appendChild(arrow);
+          }
+        });
+      }
+      step1.classList.add('hidden');
+      step2.classList.remove('hidden');
+    };
+  }
 
-    step1.classList.add('hidden');
-    step2.classList.remove('hidden');
-  };
+  const backBtn = document.getElementById('wizard-back-btn');
+  if (backBtn) {
+    backBtn.onclick = () => {
+      step2.classList.add('hidden');
+      step1.classList.remove('hidden');
+    };
+  }
 
-  document.getElementById('wizard-back-btn').onclick = () => {
-    step2.classList.add('hidden');
-    step1.classList.remove('hidden');
-  };
+  const closeBtn = document.getElementById('wizard-close-btn');
+  if (closeBtn) {
+    closeBtn.onclick = () => {
+      modal.classList.add('hidden');
+    };
+  }
 
-  document.getElementById('wizard-close-btn').onclick = () => {
-    modal.classList.add('hidden');
-  };
-
-  document.getElementById('wizard-launch-btn').onclick = () => {
-    buildInlineGroupWorkspace(taskInput.value, selectedPalette, applyThemeFn, updateProgressFn);
-    modal.classList.add('hidden');
-    step2.classList.add('hidden');
-    step1.classList.remove('hidden');
-  };
+  const launchBtn = document.getElementById('wizard-launch-btn');
+  if (launchBtn) {
+    launchBtn.onclick = () => {
+      buildNestedGroupWorkspace(taskInput.value, selectedPalette, applyThemeFn, updateProgressFn);
+      modal.classList.add('hidden');
+      step2.classList.add('hidden');
+      step1.classList.remove('hidden');
+    };
+  }
 }
 
 export function openWizardModal() {
-  document.getElementById('wizard-step-2').classList.add('hidden');
-  document.getElementById('wizard-step-1').classList.remove('hidden');
-  document.getElementById('wizard-modal').classList.remove('hidden');
-  document.getElementById('wizard-task-input').focus();
+  document.getElementById('wizard-step-2')?.classList.add('hidden');
+  document.getElementById('wizard-step-1')?.classList.remove('hidden');
+  document.getElementById('wizard-modal')?.classList.remove('hidden');
+  document.getElementById('wizard-task-input')?.focus();
 }

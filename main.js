@@ -739,16 +739,26 @@ if (closeJarLidBtn && jarModal) {
 
 initCanvas((celebrate) => updateProgressUI(celebrate));
 initWizard(applyTheme, (celebrate) => {
-  state.groups = [];
-  state.groupLinks = [];
-  state.nextGroupId = 1;
-  state.selectedGroupId = null;
-  state.nodes.forEach(n => { n.groupId = null; });
+  if (!state._wizardBuiltGroups) {
+    state.groups = [];
+    state.groupLinks = [];
+    state.nextGroupId = 1;
+    state.selectedGroupId = null;
+    state.nodes.forEach(n => { n.groupId = null; });
+  } else {
+    state._wizardBuiltGroups = false;
+  }
+  refreshGroupDropdown();
+  renderCanvas();
+  renderConnections();
+  renderSidebarList();
+  updateProgressUI(celebrate);
+  showStartupOnboarding();
+});
   refreshGroupDropdown();
   renderCanvas();
   updateProgressUI(celebrate);
   showStartupOnboarding();
-});
 initPomodoro();
 initShareModal();
 initVoiceModule((celebrate) => updateProgressUI(celebrate));
@@ -1133,3 +1143,24 @@ window.addEventListener('cmly:stage-imported-map', (event) => {
   mo.observe(document.body, { childList: true, subtree: true });
   bindDnD();
 })();
+// CMY_QUICK_GEN_GROUPS_HOOK
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn || !/proceed/i.test(btn.textContent || '')) return;
+  const host = btn.closest('.modal, [role="dialog"], .quick-gen-modal, body') || document;
+  const input = host.querySelector('input[placeholder*="comma"], textarea[placeholder*="comma"], input[type="text"], textarea');
+  const raw = (input?.value || '').trim();
+  if (!raw.includes('(')) return;
+
+  e.preventDefault();
+  e.stopImmediatePropagation();
+
+  const selectedCard = host.querySelector('.selected, .active');
+  const paletteLabel = selectedCard?.querySelector('.style-name, strong, span')?.textContent?.trim() || null;
+  window.cmlyParseAndBuildGroups?.(raw, paletteLabel);
+
+  const modal = btn.closest('.modal, [role="dialog"], .quick-gen-backdrop');
+  modal?.classList.add('hidden', 'is-hidden');
+  document.getElementById('hero-overlay')?.classList.add('hidden');
+  document.body.classList.add('workspace-active');
+}, true);

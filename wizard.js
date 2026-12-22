@@ -1,10 +1,144 @@
 import { state, STUDIO_PALETTES } from './state.js';
-import { renderCanvas, reorderNodesLayout } from './canvas.js';
+import { renderCanvas, renderConnections, renderSidebarList, reorderNodesLayout, createNewGroup } from './canvas.js';
 
 let selectedPalette = STUDIO_PALETTES[0];
-let parsedTasks = [];
+let parsedEntries = [];
+
+export function parseTaskEntries(rawText) {
+  const input = String(rawText || '').trim();
+  if (!input) {
+    return [
+      { title: 'Task 1: Brainstorm', groupName: null },
+      { title: 'Task 2: Build Core', groupName: null },
+      { title: 'Task 3: Polish & Ship', groupName: null }
+    ];
+  }
+
+  const entries = [];
+  let buf = '';
+  let depth = 0;
+  let activeGroupName = null;
+
+  const flush = (val, grpName) => {
+    const cleaned = val.replace(/[()]/g, '').trim();
+    if (!cleaned) return;
+    entries.push({ title: cleaned, groupName: grpName });
+  };
+
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    if (ch === '(') {
+      if (depth === 0) {
+        activeGroupName = buf.replace(/[()]/g, '').trim() || `Group ${entries.length + 1}`;
+        buf = '';
+      } else {
+        buf += ch;
+      }
+      depth += 1;
+    } else if (ch === ')') {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) {
+        flush(buf, activeGroupName);
+        activeGroupName = null;
+        buf = '';
+      } else {
+        buf += ch;
+      }
+    } else if (ch === ',') {
+      flush(buf, activeGroupName);
+      buf = '';
+    } else {
+      buf += ch;
+    }
+  }
+
+  if (buf.trim()) flush(buf, activeGroupName);
+  return entries;
+}
+
+export function buildInlineGroupWorkspace(rawText, palette, applyThemeFn, updateProgressFn) {
+  const entries = parseTaskEntries(rawText);
+  const pal = palette || selectedPalette || STUDIO_PALETTES[0];
+
+  state.themeName = pal.label;
+  applyThemeFn?.(pal.bg);
+
+  state.nodes = [];
+  state.connections = [];
+  state.groups = [];
+  state.groupLinks = [];
+  state.showGroupVisuals = true;
+  state.nextId = 1;
+  state.nextGroupId = 1;
+  state.selectedGroupId = null;
+
+  const groupMap = new Map();
+  const groupOrder = [];
+
+  entries.forEach((entry, idx) => {
+    let groupId = null;
+    if (entry.groupName) {
+      const key = entry.groupName.toLowerCase();
+      if (!groupMap.has(key)) {
+        const grp = createNewGroup();
+        grp.name = entry.groupName;
+        grp.visible = true;
+        groupMap.set(key, grp);
+        groupOrder.push(grp);
+      }
+      groupId = groupMap.get(key).id;
+    }
+
+    const id = state.nextId++;
+    state.nodes.push({
+      id,
+      groupId,
+      title: entry.title,
+      x: 300 + idx * 240,
+      y: groupId ? 240 : 120,
+      color: pal.nodeColors[idx % pal.nodeColors.length],
+      done: false
+    });
+  });
+
+  groupOrder.forEach((grp, gIdx) => {
+    const members = state.nodes.filter(n => n.groupId === grp.id);
+    for (let i = 0; i < members.length - 1; i += 1) {
+      state.connections.push({ from: members[i].id, to: members[i + 1].id });
+    }
+    if (gIdx > 0 && members.length > 0) {
+      state.groupLinks.push({ fromGroup: groupOrder[gIdx - 1].id, toGroup: grp.id });
+    }
+  });
+
+  const loose = state.nodes.filter(n => n.groupId === null);
+  for (let i = 0; i < loose.length - 1; i += 1) {
+    state.connections.push({ from: loose[i].id, to: loose[i + 1].id });
+  }
+
+  if (groupOrder.length > 0) {
+    state.selectedGroupId = groupOrder[groupOrder.length - 1].id;
+  }
+
+  state._wizardBuiltGroups = true;
+  window._refreshGroupDropdown?.();
+
+  reorderNodesLayout('grid');
+  renderCanvas();
+  renderSidebarList();
+  renderConnections();
+  updateProgressFn?.(false);
+}
+
+window.cmlyParseAndBuildGroups = (rawText, paletteLabel) => {
+  const pal = STUDIO_PALETTES.find(p => p.label.toLowerCase() === String(paletteLabel || '').toLowerCase()) || selectedPalette;
+  buildInlineGroupWorkspace(rawText, pal, window._cmlyApplyTheme, window._cmlyUpdateProgress);
+};
 
 export function initWizard(applyThemeFn, updateProgressFn) {
+  window._cmlyApplyTheme = applyThemeFn;
+  window._cmlyUpdateProgress = updateProgressFn;
+
   const modal = document.getElementById('wizard-modal');
   const step1 = document.getElementById('wizard-step-1');
   const step2 = document.getElementById('wizard-step-2');
@@ -35,22 +169,22 @@ export function initWizard(applyThemeFn, updateProgressFn) {
   });
 
   document.getElementById('wizard-next-btn').onclick = () => {
-    const raw = taskInput.value.trim();
-    parsedTasks = raw
-      ? raw.split(',').map(t => t.trim()).filter(Boolean)
-      : ['Task 1: Brainstorm', 'Task 2: Build Core', 'Task 3: Polish & Ship'];
-
-    const count = parsedTasks.length;
-    summaryText.innerHTML = `You have scheduled <strong>${count} task${count === 1 ? '' : 's'}</strong> in exact sequence using the <strong>${selectedPalette.label}</strong> palette.`;
+    parsedEntries = parseTaskEntries(taskInput.value);
+    const groupNames = [...new Set(parsedEntries.map(e => e.groupName).filter(Boolean))];
+    const count = parsedEntries.length;
+    summaryText.innerHTML =
+      `You have scheduled <strong>${count} task${count === 1 ? '' : 's'}</strong>` +
+      (groupNames.length ? ` across <strong>${groupNames.join(', ')}</strong>` : '') +
+      ` using the <strong>${selectedPalette.label}</strong> palette.`;
 
     previewBox.innerHTML = '';
-    parsedTasks.forEach((task, idx) => {
+    parsedEntries.forEach((entry, idx) => {
       const chip = document.createElement('div');
       chip.className = 'bp-node-chip';
-      chip.innerHTML = `<span>#${idx + 1}</span> <span>${task}</span>`;
+      const label = entry.groupName ? `[${entry.groupName}] ${entry.title}` : entry.title;
+      chip.innerHTML = `<span>#${idx + 1}</span> <span>${label}</span>`;
       previewBox.appendChild(chip);
-
-      if (idx < parsedTasks.length - 1) {
+      if (idx < parsedEntries.length - 1) {
         const arrow = document.createElement('span');
         arrow.className = 'bp-arrow';
         arrow.textContent = '→';
@@ -72,33 +206,10 @@ export function initWizard(applyThemeFn, updateProgressFn) {
   };
 
   document.getElementById('wizard-launch-btn').onclick = () => {
-    state.themeName = selectedPalette.label;
-    applyThemeFn(selectedPalette.bg);
-
-    state.nodes = [];
-    state.connections = [];
-    state.nextId = 1;
-
-    parsedTasks.forEach((title, idx) => {
-      const id = state.nextId++;
-      state.nodes.push({
-        id,
-        title,
-        x: 300 + idx * 240,
-        y: 180,
-        color: selectedPalette.nodeColors[idx % selectedPalette.nodeColors.length],
-        done: false
-      });
-      if (idx > 0) state.connections.push({ from: id - 1, to: id });
-    });
-
+    buildInlineGroupWorkspace(taskInput.value, selectedPalette, applyThemeFn, updateProgressFn);
     modal.classList.add('hidden');
     step2.classList.add('hidden');
     step1.classList.remove('hidden');
-
-    renderCanvas();
-    reorderNodesLayout('grid');
-    updateProgressFn(false);
   };
 }
 
